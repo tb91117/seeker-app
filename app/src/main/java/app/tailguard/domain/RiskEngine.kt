@@ -245,9 +245,9 @@ object RiskEngine {
         val reserve = usable.sumOf { it.reserveUsd ?: 0.0 }
         val shown = Money.usdCompact(reserve)
         return when {
-            reserve < Thresholds.LIQUIDITY_LOW_USD -> Signal("liquidity", "Very low liquidity ($shown)", Level.BAD, "Only $shown sits in pools against SOL or stablecoins. Small sales move the price a lot.", Weights.LIQUIDITY_LOW)
-            reserve < Thresholds.LIQUIDITY_OK_USD -> Signal("liquidity", "Low liquidity ($shown)", Level.WARN, "$shown sits in pools against SOL or stablecoins.", Weights.LIQUIDITY_MID)
-            else -> Signal("liquidity", "Liquidity $shown", Level.GOOD, "$shown sits in pools against SOL or stablecoins.")
+            reserve < Thresholds.LIQUIDITY_LOW_USD -> Signal("liquidity", "Very low liquidity ($shown)", Level.BAD, "Only $shown (both sides) sits in pools against SOL or stablecoins. Small sales move the price a lot.", Weights.LIQUIDITY_LOW)
+            reserve < Thresholds.LIQUIDITY_OK_USD -> Signal("liquidity", "Low liquidity ($shown)", Level.WARN, "$shown (both sides) sits in pools against SOL or stablecoins.", Weights.LIQUIDITY_MID)
+            else -> Signal("liquidity", "Liquidity $shown", Level.GOOD, "$shown (both sides) sits in pools against SOL or stablecoins.")
         }
     }
 

@@ -199,7 +199,8 @@ private fun VerdictBanner(report: RiskEngine.Report) {
     Surface(color = color, contentColor = Color.White, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(report.verdict.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(report.headline, style = MaterialTheme.typography.bodyLarge)
+            // The banner already names the verdict, so drop the "Caution: " style prefix here.
+            Text(report.headline.removePrefix("${report.verdict.label}: ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge)
             Text(
                 "Risk points ${report.score} · ${report.unknownCount} unknown" +
                     " · Tailguard estimate from CoinGecko data",
@@ -276,7 +277,7 @@ private fun ExitRow(token: TokenSnapshot, amount: Double) {
         Text("Sell ${Money.usdCompact(amount)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text("≈ ${Money.usdCompact(result.receiveUsd)}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         Text(
-            "  −${Money.pct(result.impactPct)}",
+            if (result.impactPct < 0.1) "  <0.1%" else "  −${Money.pct(result.impactPct)}",
             style = MaterialTheme.typography.bodyMedium,
             color = when {
                 result.impactPct >= 10 -> RiskRed
@@ -294,7 +295,7 @@ private fun MarketSection(token: TokenSnapshot, nowEpochSec: Long) {
             Text("Market", style = MaterialTheme.typography.titleMedium)
             KeyValue("FDV", token.fdvUsd?.let(Money::usdCompact))
             KeyValue("Market cap", token.marketCapUsd?.let(Money::usdCompact))
-            KeyValue("Liquidity (all pools)", token.totalReserveUsd?.let(Money::usdCompact))
+            KeyValue("Token reserve in pools", token.totalReserveUsd?.let(Money::usdCompact))
             KeyValue("24h volume", token.volume24hUsd?.let(Money::usdCompact))
             KeyValue("Holders", token.holdersCount?.let { "%,d".format(java.util.Locale.US, it) })
             val pools = token.pools.sortedByDescending { it.reserveUsd ?: 0.0 }.take(4)
