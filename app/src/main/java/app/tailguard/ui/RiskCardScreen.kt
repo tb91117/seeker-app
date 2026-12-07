@@ -1,6 +1,7 @@
 package app.tailguard.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +50,22 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+// Fills that carry white text (verdict banner, check chips): each has at least 4.5:1 contrast with white.
 private val RiskRed = Color(0xFFB3261E)
-private val RiskAmber = Color(0xFFB26A00)
+private val RiskAmber = Color(0xFF8A5300)
 private val RiskGreen = Color(0xFF1B7F3B)
 private val RiskGrey = Color(0xFF5F6368)
+
+/** Coloured text on the card surface: the dark fills on a light theme, light tints on a dark theme. */
+@Composable
+private fun impactColor(impactPct: Double): Color {
+    val dark = isSystemInDarkTheme()
+    return when {
+        impactPct >= 10 -> if (dark) Color(0xFFFFB4AB) else RiskRed
+        impactPct >= 2 -> if (dark) Color(0xFFFFB951) else RiskAmber
+        else -> if (dark) Color(0xFF7DDB9A) else RiskGreen
+    }
+}
 
 fun verdictColor(verdict: RiskEngine.Verdict): Color = when (verdict) {
     RiskEngine.Verdict.HIGH_RISK -> RiskRed
@@ -279,11 +292,7 @@ private fun ExitRow(token: TokenSnapshot, amount: Double) {
         Text(
             if (result.impactPct < 0.1) "  <0.1%" else "  −${Money.pct(result.impactPct)}",
             style = MaterialTheme.typography.bodyMedium,
-            color = when {
-                result.impactPct >= 10 -> RiskRed
-                result.impactPct >= 2 -> RiskAmber
-                else -> RiskGreen
-            },
+            color = impactColor(result.impactPct),
         )
     }
 }
