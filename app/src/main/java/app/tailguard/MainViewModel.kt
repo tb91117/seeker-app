@@ -31,7 +31,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // The identity URI is still a placeholder: see AppIdentity (TODO(identity-uri)).
+    // Identity: the backend domain (see AppIdentity; assetlinks.json is still to be served there).
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
             identity = DappIdentity(AppIdentity.NAME, AppIdentity.IDENTITY_URI, AppIdentity.ICON_URI),

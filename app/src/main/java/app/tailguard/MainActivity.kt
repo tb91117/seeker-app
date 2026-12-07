@@ -1,122 +1,79 @@
 package app.tailguard
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import app.tailguard.ui.CardState
+import app.tailguard.ui.HomeScreen
+import app.tailguard.ui.RiskCardScreen
+import app.tailguard.ui.ScanViewModel
 import app.tailguard.ui.theme.TailguardTheme
-import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import app.tailguard.ui.tokenTarget
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
 class MainActivity : ComponentActivity() {
+
+    private val walletViewModel: MainViewModel by viewModels()
+    private val scanViewModel: ScanViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleShare(intent)
 
         setContent {
             TailguardTheme {
-                val viewModel: MainViewModel = viewModel()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
+                val scan by scanViewModel.state.collectAsStateWithLifecycle()
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WalletScreen(
-                        state = state,
-                        onConnect = { viewModel.connect(this) },
-                        onSignMessage = { viewModel.signMessage(this, "Hello from Tailguard!") },
-                        onDisconnect = { viewModel.disconnect() },
-                        modifier = Modifier.padding(innerPadding),
-                    )
+                    if (scan.card == CardState.Idle) {
+                        HomeScreen(
+                            wallet = wallet,
+                            scan = scan,
+                            onConnect = { walletViewModel.connect(this) },
+                            onSignMessage = { walletViewModel.signMessage(this, "Hello from Tailguard!") },
+                            onDisconnect = { walletViewModel.disconnect() },
+                            onInputChange = scanViewModel::onInputChange,
+                            onSubmit = { scanViewModel.submit(it) },
+                            onScanAddress = { scanViewModel.scan(tokenTarget(it)) },
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    } else {
+                        BackHandler { scanViewModel.closeCard() }
+                        RiskCardScreen(
+                            card = scan.card,
+                            onBack = scanViewModel::closeCard,
+                            onRetry = scanViewModel::retry,
+                            modifier = Modifier.padding(innerPadding),
+                        )
+                    }
                 }
-                SeekerConnectDialogs(viewModel.dialogs)
+                SeekerConnectDialogs(walletViewModel.dialogs)
             }
         }
     }
-}
 
-@Composable
-fun WalletScreen(
-    state: WalletUiState,
-    onConnect: () -> Unit,
-    onSignMessage: () -> Unit,
-    onDisconnect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Tailguard",
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (state.address == null) {
-            SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
-        } else {
-            Text(
-                text = "Connected: ${state.address.take(4)}…${state.address.takeLast(4)}",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = onSignMessage, enabled = !state.isLoading) {
-                Text("Sign message")
-            }
-            OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) {
-                Text("Disconnect")
-            }
-        }
-        state.message?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenDisconnectedPreview() {
-    TailguardTheme {
-        WalletScreen(
-            state = WalletUiState(),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenConnectedPreview() {
-    TailguardTheme {
-        WalletScreen(
-            state = WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
+    /** "Share" a token link or address from any app (browser, X, Telegram, a DEX) straight into a risk card. */
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
+        val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_TEXT), intent.getStringExtra(Intent.EXTRA_SUBJECT)).joinToString(" ")
+        if (text.isNotBlank()) scanViewModel.submit(text)
     }
 }
