@@ -48,6 +48,14 @@ and `trending_pools` answered keyless, but token info returned CoinGecko's `401`
 There is also a best-effort rate limit: 60 requests per minute per IP for `/api/cg/*`, counted in
 memory in each function instance. Answers served from Vercel's cache don't count.
 
+`/.well-known/assetlinks.json` is a static file (`public/.well-known/assetlinks.json`). It links the
+app (`app.tailguard`) to this domain, the app's wallet identity URI, so wallets can verify it (Digital
+Asset Links, relation `delegate_permission/common.handle_all_urls`). It lists the SHA-256 of each
+signing certificate: today the debug certificate of the build PC; add the release certificate's
+fingerprint when the release key exists. The Solana Mobile verifier accepts only a `200` with
+`Content-Type: application/json` exactly (no charset) and follows no redirects, so `vercel.json` sets
+that header.
+
 ## Run it locally
 
 Needs Node.js 24.

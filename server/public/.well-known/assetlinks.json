@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.tailguard",
+      "sha256_cert_fingerprints": [
+        "25:54:BD:EA:0F:57:3A:84:D8:5B:AE:7B:C1:BB:A8:D0:86:45:12:72:8D:65:AF:5F:6F:FC:54:8F:01:F4:80:A8"
+      ]
+    }
+  }
+]
