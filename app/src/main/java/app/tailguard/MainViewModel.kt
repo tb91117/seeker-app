@@ -1,4 +1,4 @@
-package com.seeker_app
+package app.tailguard
 
 import android.app.Application
 import androidx.activity.ComponentActivity
@@ -31,11 +31,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val dialogs = SeekerConnectDialogState()
 
-    // Replace with your app's own domain and host a Digital Asset Links file there so
-    // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    // The identity URI is still a placeholder: see AppIdentity (TODO(identity-uri)).
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Seeker App", "https://yourdapp.com", "favicon.ico"),
+            identity = DappIdentity(AppIdentity.NAME, AppIdentity.IDENTITY_URI, AppIdentity.ICON_URI),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),

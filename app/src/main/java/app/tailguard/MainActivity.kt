@@ -1,4 +1,4 @@
-package com.seeker_app
+package app.tailguard
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.seeker_app.ui.theme.SeekerAppTheme
+import app.tailguard.ui.theme.TailguardTheme
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            SeekerAppTheme {
+            TailguardTheme {
                 val viewModel: MainViewModel = viewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
                     WalletScreen(
                         state = state,
                         onConnect = { viewModel.connect(this) },
-                        onSignMessage = { viewModel.signMessage(this, "Hello from Seeker App!") },
+                        onSignMessage = { viewModel.signMessage(this, "Hello from Tailguard!") },
                         onDisconnect = { viewModel.disconnect() },
                         modifier = Modifier.padding(innerPadding),
                     )
@@ -67,7 +67,7 @@ fun WalletScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Seeker App + Seeker Connect",
+            text = "Tailguard",
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
@@ -98,7 +98,7 @@ fun WalletScreen(
 @Preview(showBackground = true)
 @Composable
 fun WalletScreenDisconnectedPreview() {
-    SeekerAppTheme {
+    TailguardTheme {
         WalletScreen(
             state = WalletUiState(),
             onConnect = {},
@@ -111,7 +111,7 @@ fun WalletScreenDisconnectedPreview() {
 @Preview(showBackground = true)
 @Composable
 fun WalletScreenConnectedPreview() {
-    SeekerAppTheme {
+    TailguardTheme {
         WalletScreen(
             state = WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
             onConnect = {},

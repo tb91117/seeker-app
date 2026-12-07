@@ -1,4 +1,4 @@
-package com.seeker_app.ui.theme
+package app.tailguard.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

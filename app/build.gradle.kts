@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.seeker_app"
+    namespace = "app.tailguard"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.seeker_app"
+        applicationId = "app.tailguard"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

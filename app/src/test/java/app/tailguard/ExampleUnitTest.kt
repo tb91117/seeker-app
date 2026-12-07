@@ -1,4 +1,4 @@
-package com.seeker_app
+package app.tailguard
 
 import org.junit.Test
 
