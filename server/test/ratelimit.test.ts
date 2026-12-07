@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RateLimiter } from '../lib/ratelimit.js';
+import { RateLimiter } from '../lib/ratelimit';
 
 test('counts per key inside a one-minute window, then resets', () => {
   let now = 1_000_000;

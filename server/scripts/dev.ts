@@ -8,7 +8,7 @@
  * RATE_LIMIT_PER_MINUTE). No .env file is loaded.
  */
 import { createServer } from 'node:http';
-import { handle } from '../lib/proxy.js';
+import { handle } from '../lib/proxy';
 
 const port = Number(process.env.TAILGUARD_PORT) || 3300;
 const host = process.env.TAILGUARD_HOST || '127.0.0.1';

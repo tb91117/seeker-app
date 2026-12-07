@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "Tailguard backend: an allowlisted CoinGecko proxy for the Tailguard Android app, deployed on Vercel.",
-  "type": "module",
   "engines": {
     "node": "24.x"
   },

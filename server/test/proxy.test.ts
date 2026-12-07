@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { handle, PRO_BASE, PUBLIC_BASE, type Env, type FetchLike, type HandleOptions } from '../lib/proxy.js';
-import { RateLimiter } from '../lib/ratelimit.js';
+import { handle, PRO_BASE, PUBLIC_BASE, type Env, type FetchLike, type HandleOptions } from '../lib/proxy';
+import { RateLimiter } from '../lib/ratelimit';
 
 const KEY = 'FAKE-test-key-not-real-7f3a9c';
 const PRO: Env = { COINGECKO_API_KEY: KEY, COINGECKO_PLAN: 'pro' };

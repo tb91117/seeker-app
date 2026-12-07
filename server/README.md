@@ -42,8 +42,8 @@ unknown path is `404`. A bad address, an unknown query parameter or an out-of-ra
 Neither calls CoinGecko. Errors are JSON: `{ "error": "<code>", "message": "<text>" }`.
 
 Wallet balances, wallet PnL, top holders and token trades need a paid key (Analyst or above). The
-other endpoints work with a free Demo key. Without any key only a few work: `simple/price` does, but
-every `onchain/...` path returns CoinGecko's `401`.
+other endpoints work with a free Demo key. Without any key only some work. On Dec 7, `simple/price`
+and `trending_pools` answered keyless, but token info returned CoinGecko's `401`.
 
 There is also a best-effort rate limit: 60 requests per minute per IP for `/api/cg/*`, counted in
 memory in each function instance. Answers served from Vercel's cache don't count.

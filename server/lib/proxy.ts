@@ -10,7 +10,7 @@
  * never written to a response or a log line. Upstream response headers are dropped, except
  * content-type.
  */
-import { RateLimiter } from './ratelimit.js';
+import { RateLimiter } from './ratelimit';
 import {
   MAX_PRICE_ADDRESSES,
   ROUTES,
@@ -19,7 +19,7 @@ import {
   type PathParam,
   type Route,
   type Rule,
-} from './routes.js';
+} from './routes';
 
 export interface Env {
   /** CoinGecko API key. Optional: without it the proxy calls the public, keyless API. */
