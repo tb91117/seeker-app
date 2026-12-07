@@ -1,0 +1,20 @@
+{
+  "name": "tailguard-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tailguard backend: an allowlisted CoinGecko proxy for the Tailguard Android app, deployed on Vercel.",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}
