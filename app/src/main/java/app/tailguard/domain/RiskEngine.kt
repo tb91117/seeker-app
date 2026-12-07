@@ -132,7 +132,7 @@ object RiskEngine {
         val worst = signals.filter { it.level == Level.BAD || it.level == Level.WARN }
             .sortedWith(compareBy({ !it.critical }, { -it.points }))
             .take(2)
-            .map { it.title.lowercase() }
+            .map { it.title.replaceFirstChar { c -> c.lowercase() } } // keep acronyms such as "GT"
         return when (verdict) {
             Verdict.HIGH_RISK -> "High risk: ${worst.joinToString(" and ").ifEmpty { "several warning signs" }}."
             Verdict.CAUTION -> "Caution: ${worst.joinToString(" and ").ifEmpty { "some warning signs" }}."

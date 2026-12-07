@@ -92,6 +92,12 @@ class RiskEngineTest {
     }
 
     @Test
+    fun headlinesKeepAcronyms() {
+        val t = token(pools = healthyPools, gtScore = 59.0, top10 = 41.0)
+        assertEquals("Lower risk overall; note middling GT Score (59/100) and top 10 hold 41%.", RiskEngine.assess(t, now).headline)
+    }
+
+    @Test
     fun honeypotIsCriticalOnItsOwn() {
         val r = RiskEngine.assess(token(pools = healthyPools, honeypot = TriState.YES), now)
         assertEquals(Verdict.HIGH_RISK, r.verdict)
