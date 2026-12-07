@@ -70,13 +70,15 @@ class OkHttpFetcher(
  * - memory: answers repeat calls within the endpoint's freshness window (the same windows the backend's CDN
  *   uses: 30 s for prices and pools, 60 s for token data, 300 s for token info and holders);
  * - disk (optional, the app's cache dir): keeps the last good body so a card can still show, marked as old,
- *   when the network fails. HTTP errors such as 404 are not hidden by stale data.
+ *   when the network fails. HTTP errors such as 404 are not hidden by stale data. At most [maxDiskFiles]
+ *   bodies are kept (oldest deleted first; a scan writes four).
  */
 class CachingFetcher(
     private val delegate: JsonFetcher,
     private val dir: File?,
     private val clock: () -> Long = System::currentTimeMillis,
     private val maxEntries: Int = 64,
+    private val maxDiskFiles: Int = 200,
 ) : JsonFetcher {
 
     private data class Entry(val body: String, val storedAtMs: Long)
@@ -132,7 +134,14 @@ class CachingFetcher(
                 file.delete()
                 tmp.renameTo(file)
             }
+            prune()
         }
+    }
+
+    private fun prune() {
+        val files = dir?.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return
+        if (files.size <= maxDiskFiles) return
+        files.sortedBy { it.lastModified() }.take(files.size - maxDiskFiles).forEach { it.delete() }
     }
 
     companion object {

@@ -30,6 +30,11 @@ class TokenRepositoryTest {
                 """{"data":{"id":"solana_${Fixtures.QBTC_POOL}","type":"pool","attributes":{"address":"${Fixtures.QBTC_POOL}","name":"QBTC / SOL"},
                    "relationships":{"base_token":{"data":{"id":"solana_${Fixtures.QBTC}","type":"token"}},
                    "quote_token":{"data":{"id":"solana_So11111111111111111111111111111111111111112","type":"token"}}}}}"""
+            path.startsWith("/api/cg/onchain/networks/solana/pools/$SOL_FIRST_POOL") ->
+                // A "SOL / SKR" pool: SOL is the base side, so the token to scan is the quote side.
+                """{"data":{"id":"solana_$SOL_FIRST_POOL","type":"pool","attributes":{"address":"$SOL_FIRST_POOL","name":"SOL / SKR"},
+                   "relationships":{"base_token":{"data":{"id":"solana_So11111111111111111111111111111111111111112","type":"token"}},
+                   "quote_token":{"data":{"id":"solana_${Fixtures.SKR}","type":"token"}}}}}"""
             name == null -> throw ApiException(404, "Not found")
             path.endsWith("/info") -> Fixtures.text("$name-info")
             path.contains("/top_holders") -> holdersStatus?.let { throw ApiException(it, "plan") } ?: Fixtures.text("$name-holders")
@@ -83,6 +88,25 @@ class TokenRepositoryTest {
     }
 
     @Test
+    fun aSolFirstPoolScansTheOtherSide() = runTest {
+        val load = repository.load(TargetParser.Target(SOL_FIRST_POOL, TargetParser.Kind.POOL, "test"))
+        assertEquals(Fixtures.SKR, load.snapshot.address)
+        assertEquals(SOL_FIRST_POOL, load.resolvedFromPool)
+    }
+
+    @Test
+    fun anUnknownPoolLinkIsNotFound() = runTest {
+        try {
+            repository.load(TargetParser.Target("11111111111111111111111111111111", TargetParser.Kind.POOL, "test"))
+            fail("expected NotFound")
+        } catch (e: ScanError.NotFound) {
+            assertEquals("11111111111111111111111111111111", e.address)
+        }
+        // A pool link never queries token endpoints for the pool address itself.
+        assertTrue(requested.none { it.contains("/tokens/11111111111111111111111111111111") })
+    }
+
+    @Test
     fun anUnknownAddressIsNotFound() = runTest {
         try {
             repository.load(TargetParser.Target("11111111111111111111111111111111", TargetParser.Kind.ANY, "test"))
@@ -111,5 +135,10 @@ class TokenRepositoryTest {
         assertEquals("/api/cg/onchain/networks/solana/tokens/M/pools?include_gt_community_data=true&page=1", ApiPaths.tokenPools("M"))
         assertEquals("/api/cg/onchain/networks/solana/tokens/M/top_holders?holders=10", ApiPaths.topHolders("M"))
         assertEquals("/api/cg/onchain/networks/solana/pools/P", ApiPaths.pool("P"))
+    }
+
+    private companion object {
+        /** Any valid 32-byte address (not a real pool); only the fake backend knows it as "SOL / SKR". */
+        const val SOL_FIRST_POOL = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"
     }
 }

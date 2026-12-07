@@ -107,6 +107,13 @@ class CachingFetcherTest {
     }
 
     @Test
+    fun theDiskCacheKeepsAtMostMaxDiskFiles() = runTest {
+        val cache = CachingFetcher(network, tmp.root, clock = { now }, maxDiskFiles = 2)
+        listOf("/a/info", "/b/info", "/c/info").forEach { cache.fetch(it) }
+        assertEquals(2, tmp.root.listFiles { f -> f.name.endsWith(".json") }!!.size)
+    }
+
+    @Test
     fun clearEmptiesBothLevels() = runTest {
         val cache = CachingFetcher(network, tmp.root, clock = { now })
         cache.fetch(info)
