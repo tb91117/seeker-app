@@ -12,6 +12,8 @@
  * - token and pool lists, OHLCV, new pools: 60 s (+120 s stale)
  * - search, trending, wallet PnL: 120 s (+240 s stale)
  * - token info and top holders: 300 s (+600 s stale)
+ * Gated routes (Analyst endpoints) send `private, max-age=<sMaxAge>` instead, so only the signed-in
+ * phone caches them.
  */
 
 /** Solana base58 address (wallet, mint or pool): 32 to 44 base58 characters. */
@@ -59,7 +61,19 @@ export interface Route {
   /** Extra cross-parameter check; returns an error message or null. */
   check?: (pathValues: Readonly<Record<string, string>>, query: ReadonlyMap<string, string>) => string | null;
   cache: CacheTimes;
+  /**
+   * Paid-plan (Analyst) endpoints: they need a SIWS session (`Authorization: Bearer <token>`), so
+   * strangers who find the URL can't spend the shared quota. Their answers are cached privately
+   * (`private, max-age`), never on the CDN. See SAMPLE_WALLETS for the one exception.
+   */
+  gated?: boolean;
 }
+
+/**
+ * Public sample wallet the app's "Try a sample wallet" button shows. Its balances are open without a
+ * session and keep the normal public CDN cache, so the demo works for anyone without signing in.
+ */
+export const SAMPLE_WALLETS: ReadonlySet<string> = new Set(['86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY']);
 
 const bool: Rule = { type: 'bool' };
 /** Pool lists: 20 per page; pages past 10 need Analyst or above, so 10 keeps every plan working. */
@@ -95,6 +109,7 @@ const OHLCV_AGGREGATE: Readonly<Record<string, readonly string[]>> = {
 export const ROUTES: readonly Route[] = [
   {
     id: 'wallet_balances',
+    gated: true,
     path: ['onchain', 'wallets', '{address}', 'balances'],
     pathParams: { address: 'address' },
     query: {
@@ -111,6 +126,7 @@ export const ROUTES: readonly Route[] = [
   },
   {
     id: 'wallet_pnl',
+    gated: true,
     path: ['onchain', 'wallets', '{address}', 'pnl'],
     pathParams: { address: 'address' },
     query: {
@@ -158,6 +174,7 @@ export const ROUTES: readonly Route[] = [
   },
   {
     id: 'token_top_holders',
+    gated: true,
     path: ['onchain', 'networks', 'solana', 'tokens', '{mint}', 'top_holders'],
     pathParams: { mint: 'address' },
     query: {
@@ -169,6 +186,7 @@ export const ROUTES: readonly Route[] = [
   },
   {
     id: 'token_trades',
+    gated: true,
     path: ['onchain', 'networks', 'solana', 'tokens', '{mint}', 'trades'],
     pathParams: { mint: 'address' },
     query: { trade_volume_in_usd_greater_than: usdAmount, ...tradePaging },

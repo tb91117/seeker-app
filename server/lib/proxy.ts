@@ -3,8 +3,11 @@
  * with a mocked fetch. `api/index.ts` (Vercel) and `scripts/dev.ts` (local) both call `handle`.
  *
  * Routes:
- *   GET /api/health        -> { ok, plan, keyConfigured, upstream }   (never the key itself)
- *   GET /api/cg/<path>     -> allowlisted CoinGecko call (see routes.ts)
+ *   GET  /api/health        -> { ok, plan, keyConfigured, upstream, siws, sgtRpc }   (never a secret)
+ *   GET  /api/cg/<path>     -> allowlisted CoinGecko call (see routes.ts); paid-plan routes need a session
+ *   GET  /api/siws/nonce    -> a Sign In With Solana payload with a server-issued nonce (siws.ts)
+ *   POST /api/siws/verify   -> checks the signed SIWS message, returns a 12 h session token
+ *   GET  /api/seeker/sgt    -> Seeker Genesis Token check for the signed-in address (sgt.ts)
  *
  * The CoinGecko key is read from the environment, added as a request header on the server, and
  * never written to a response or a log line. Upstream response headers are dropped, except
@@ -14,20 +17,39 @@ import { RateLimiter } from './ratelimit';
 import {
   MAX_PRICE_ADDRESSES,
   ROUTES,
+  SAMPLE_WALLETS,
   SOLANA_ADDRESS,
   type CacheTimes,
   type PathParam,
   type Route,
   type Rule,
 } from './routes';
+import { DEFAULT_SOLANA_RPC, RpcError, checkSgt } from './sgt';
+import {
+  MAX_VERIFY_BODY_BYTES,
+  NonceStore,
+  bearerToken,
+  checkSession,
+  isoSeconds,
+  issueNonce,
+  sessionSecret,
+  siwsConfig,
+  verifySignIn,
+} from './siws';
 
 export interface Env {
   /** CoinGecko API key. Optional: without it the proxy calls the public, keyless API. */
   COINGECKO_API_KEY?: string;
   /** `pro` for paid plans (Analyst and up), `demo` (default) for the free Demo key. */
   COINGECKO_PLAN?: string;
-  /** Best-effort per-IP limit for /api/cg/* in one function instance (default 60). */
+  /** Best-effort per-IP limit for /api/cg/*, /api/siws/* and /api/seeker/* in one function instance (default 60). */
   RATE_LIMIT_PER_MINUTE?: string;
+  /** Optional HMAC secret for SIWS nonces and sessions (at least 32 characters); else derived from the CoinGecko key. */
+  SESSION_SECRET?: string;
+  /** The SIWS domain (default tailguard-api.vercel.app). */
+  SIWS_DOMAIN?: string;
+  /** Optional mainnet RPC URL for the SGT check (it may contain a key, so it is never logged). */
+  SOLANA_RPC_URL?: string;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -37,6 +59,12 @@ export interface HandleOptions {
   rateLimiter?: RateLimiter;
   /** Upstream timeout in milliseconds (default 10 000). */
   timeoutMs?: number;
+  /** Clock for SIWS and sessions (tests). */
+  now?: () => number;
+  /** Used-nonce memory; defaults to one per process (best effort). */
+  nonceStore?: NonceStore;
+  /** Timeout for the whole SGT check in milliseconds (default 8 000). */
+  rpcTimeoutMs?: number;
 }
 
 export const PRO_BASE = 'https://pro-api.coingecko.com/api/v3';
@@ -71,6 +99,7 @@ export function upstreamFor(env: Env): Upstream {
 }
 
 let sharedLimiter: RateLimiter | undefined;
+let sharedNonces: NonceStore | undefined;
 
 function limiterFor(env: Env): RateLimiter {
   if (!sharedLimiter) {
@@ -80,6 +109,8 @@ function limiterFor(env: Env): RateLimiter {
   return sharedLimiter;
 }
 
+const SIGN_IN_PATHS = new Set(['siws/nonce', 'siws/verify', 'seeker/sgt']);
+
 export async function handle(
   request: Request,
   env: Env,
@@ -88,33 +119,133 @@ export async function handle(
 ): Promise<Response> {
   const upstream = upstreamFor(env);
   try {
-    if (request.method !== 'GET') {
-      return jsonError(405, 'method_not_allowed', 'Only GET is supported.', { allow: 'GET' });
-    }
     const url = new URL(request.url, 'http://localhost');
     const path = apiPath(url);
+    // GET only, except POST for the SIWS verify call.
+    if (path === 'siws/verify') {
+      if (request.method !== 'POST') return jsonError(405, 'method_not_allowed', 'Use POST.', { allow: 'POST' });
+    } else if (request.method !== 'GET') {
+      return jsonError(405, 'method_not_allowed', 'Only GET is supported.', { allow: 'GET' });
+    }
     if (path === 'health') {
       return json(200, {
         ok: true,
         plan: upstream.plan,
         keyConfigured: upstream.auth !== null,
         upstream: new URL(upstream.base).host,
+        siws: sessionSecret(env) !== null,
+        sgtRpc: (env.SOLANA_RPC_URL ?? '').trim() ? 'custom' : 'default',
       });
     }
-    if (path !== null && path.startsWith('cg/')) {
-      const limiter = options.rateLimiter ?? limiterFor(env);
-      const verdict = limiter.check(clientIp(request));
-      if (!verdict.allowed) {
-        return jsonError(429, 'rate_limited', `Too many requests. The limit is ${limiter.limit} per minute.`, {
-          'retry-after': String(verdict.retryAfterSeconds),
-        });
-      }
-      return await proxy(path.slice('cg/'.length), url.searchParams, upstream, fetchImpl, options.timeoutMs ?? 10_000);
+    const isCg = path !== null && path.startsWith('cg/');
+    if (path === null || (!isCg && !SIGN_IN_PATHS.has(path))) {
+      return jsonError(404, 'not_found', 'Unknown endpoint. Try /api/health or /api/cg/<path>.');
     }
-    return jsonError(404, 'not_found', 'Unknown endpoint. Try /api/health or /api/cg/<path>.');
+    const limiter = options.rateLimiter ?? limiterFor(env);
+    const verdict = limiter.check(clientIp(request));
+    if (!verdict.allowed) {
+      return jsonError(429, 'rate_limited', `Too many requests. The limit is ${limiter.limit} per minute.`, {
+        'retry-after': String(verdict.retryAfterSeconds),
+      });
+    }
+    const nowMs = (options.now ?? Date.now)();
+    if (path === 'siws/nonce') return nonceResponse(env, nowMs);
+    if (path === 'siws/verify') return await verifyResponse(request, env, nowMs, options.nonceStore ?? (sharedNonces ??= new NonceStore()));
+    if (path === 'seeker/sgt') return await sgtResponse(request, env, fetchImpl, nowMs, options.rpcTimeoutMs ?? 8000);
+    const gate = (route: Route, pathValues: Readonly<Record<string, string>>): Response | 'public' | 'private' => {
+      if (!route.gated) return 'public';
+      if (route.id === 'wallet_balances' && SAMPLE_WALLETS.has(pathValues.address ?? '')) return 'public';
+      const session = requireSession(request, env, nowMs);
+      return session instanceof Response ? session : 'private';
+    };
+    return await proxy(path.slice('cg/'.length), url.searchParams, upstream, fetchImpl, options.timeoutMs ?? 10_000, gate);
   } catch (error) {
     console.error('tailguard: unexpected error:', describe(error, upstream));
     return jsonError(500, 'internal_error', 'Unexpected server error.');
+  }
+}
+
+const NOT_CONFIGURED = 'Sign-in is not configured on this server.';
+
+/** The signed-in address from `Authorization: Bearer <session>`, or the 401/503 answer to send. */
+function requireSession(request: Request, env: Env, nowMs: number): { address: string } | Response {
+  const token = bearerToken(request.headers.get('authorization'));
+  if (!token) {
+    return jsonError(401, 'sign_in_required', 'Sign in with your wallet to load this data.', { 'www-authenticate': 'Bearer' });
+  }
+  const secret = sessionSecret(env);
+  if (!secret) return jsonError(503, 'not_configured', NOT_CONFIGURED);
+  const check = checkSession(secret, token, nowMs);
+  if (!check.ok) {
+    return jsonError(
+      401,
+      'session_invalid',
+      check.reason === 'expired' ? 'Your sign-in has expired. Sign in again.' : 'This sign-in is not valid. Sign in again.',
+      { 'www-authenticate': 'Bearer error="invalid_token"' },
+    );
+  }
+  return { address: check.address };
+}
+
+function nonceResponse(env: Env, nowMs: number): Response {
+  const secret = sessionSecret(env);
+  if (!secret) return jsonError(503, 'not_configured', NOT_CONFIGURED);
+  return json(200, issueNonce(secret, siwsConfig(env), nowMs));
+}
+
+/** Reads at most `max` bytes of the body as UTF-8; null when it is longer. */
+async function readBody(request: Request, max: number): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function verifyResponse(request: Request, env: Env, nowMs: number, nonces: NonceStore): Promise<Response> {
+  const secret = sessionSecret(env);
+  if (!secret) return jsonError(503, 'not_configured', NOT_CONFIGURED);
+  const tooLarge = () => jsonError(413, 'payload_too_large', `The body may be at most ${MAX_VERIFY_BODY_BYTES} bytes.`);
+  if (Number(request.headers.get('content-length') ?? '0') > MAX_VERIFY_BODY_BYTES) return tooLarge();
+  const raw = await readBody(request, MAX_VERIFY_BODY_BYTES);
+  if (raw === null) return tooLarge();
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return jsonError(400, 'bad_request', 'The body must be JSON: {"signedMessage": "<base64>", "signature": "<base64>"}.');
+  }
+  const result = verifySignIn(body, secret, siwsConfig(env), nowMs, nonces);
+  if ('error' in result) return jsonError(result.status, result.error, result.message);
+  return json(200, result);
+}
+
+async function sgtResponse(request: Request, env: Env, fetchImpl: FetchLike, nowMs: number, timeoutMs: number): Promise<Response> {
+  const session = requireSession(request, env, nowMs);
+  if (session instanceof Response) return session;
+  const custom = (env.SOLANA_RPC_URL ?? '').trim();
+  const rpcUrl = /^https:\/\/[^\s]+$/.test(custom) ? custom : DEFAULT_SOLANA_RPC;
+  try {
+    const result = await checkSgt(session.address, rpcUrl, fetchImpl, timeoutMs);
+    return json(
+      200,
+      { address: session.address, status: result.status, mint: result.mint, checkedAt: isoSeconds(nowMs), source: 'solana-rpc' },
+      { 'cache-control': 'private, max-age=300' },
+    );
+  } catch (error) {
+    // Never log the RPC URL: a custom one may carry a key.
+    console.error('tailguard: SGT check failed:', error instanceof RpcError ? error.message : 'unexpected error');
+    return jsonError(502, 'rpc_unavailable', 'Could not check the Seeker Genesis Token right now. Try again later.');
   }
 }
 
@@ -147,9 +278,12 @@ async function proxy(
   upstream: Upstream,
   fetchImpl: FetchLike,
   timeoutMs: number,
+  gate: (route: Route, pathValues: Readonly<Record<string, string>>) => Response | 'public' | 'private',
 ): Promise<Response> {
   const matched = matchRoute(cgPath);
   if ('error' in matched) return jsonError(matched.status, matched.error, matched.message);
+  const access = gate(matched.route, matched.pathValues);
+  if (access instanceof Response) return access;
   const query = validateQuery(matched.route, matched.pathValues, params);
   if (!(query instanceof Map)) return jsonError(query.status, query.error, query.message);
 
@@ -195,7 +329,8 @@ async function proxy(
     status,
     headers: {
       'content-type': contentType,
-      'cache-control': status === 200 ? cacheControl(matched.route.cache) : 'no-store',
+      'cache-control':
+        status !== 200 ? 'no-store' : access === 'private' ? privateCacheControl(matched.route.cache) : cacheControl(matched.route.cache),
       'x-content-type-options': 'nosniff',
     },
   });
@@ -203,6 +338,11 @@ async function proxy(
 
 export function cacheControl(cache: CacheTimes): string {
   return `public, s-maxage=${cache.sMaxAge}, stale-while-revalidate=${cache.swr}`;
+}
+
+/** Gated (signed-in) answers: only the phone may cache them, never the CDN. */
+export function privateCacheControl(cache: CacheTimes): string {
+  return `private, max-age=${cache.sMaxAge}`;
 }
 
 /** Finds the allowlisted route for a CoinGecko path and validates its path parameters. */

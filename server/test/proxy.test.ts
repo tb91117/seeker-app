@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { handle, PRO_BASE, PUBLIC_BASE, type Env, type FetchLike, type HandleOptions } from '../lib/proxy';
+import { handle, matchRoute, PRO_BASE, PUBLIC_BASE, type Env, type FetchLike, type HandleOptions } from '../lib/proxy';
 import { RateLimiter } from '../lib/ratelimit';
+import { issueSession, sessionSecret } from '../lib/siws';
 
 const KEY = 'FAKE-test-key-not-real-7f3a9c';
 const PRO: Env = { COINGECKO_API_KEY: KEY, COINGECKO_PLAN: 'pro' };
@@ -50,6 +51,25 @@ function request(path: string, init: RequestInit = {}): Request {
   const headers = new Headers(init.headers);
   if (!headers.has('x-real-ip')) headers.set('x-real-ip', '203.0.113.5');
   return new Request(`https://tailguard.example${path}`, { ...init, headers });
+}
+
+/** A valid session header for gated (paid-plan) routes, none for the open ones. */
+function authFor(cgPath: string, env: Env = PRO): Record<string, string> {
+  const matched = matchRoute(cgPath.split('?')[0] as string);
+  if ('error' in matched || !matched.route.gated) return {};
+  const secret = sessionSecret(env);
+  if (!secret) return {};
+  return { authorization: `Bearer ${issueSession(secret, WALLET, Date.now()).token}` };
+}
+
+function isGated(cgPath: string): boolean {
+  const matched = matchRoute(cgPath.split('?')[0] as string);
+  return !('error' in matched) && matched.route.gated === true;
+}
+
+/** Gated answers are cached privately: "public, s-maxage=N, ..." becomes "private, max-age=N". */
+function expectedCache(cgPath: string, publicCache: string): string {
+  return isGated(cgPath) ? publicCache.replace(/^public, s-maxage=(\d+), .*$/, 'private, max-age=$1') : publicCache;
 }
 
 async function call(
@@ -131,12 +151,12 @@ describe('allowlist', () => {
 
   for (const [path, upstream, cache] of allowed) {
     test(`allows ${path.slice(0, 90)}`, async () => {
-      const { res, calls, body } = await call(`/api/cg/${path}`);
+      const { res, calls, body } = await call(`/api/cg/${path}`, { init: { headers: authFor(path) } });
       assert.equal(res.status, 200);
       assert.deepEqual(body, { data: 'ok' });
       assert.equal(calls.length, 1);
       assert.equal(calls[0]?.url, `${PRO_BASE}/${upstream}`);
-      assert.equal(res.headers.get('cache-control'), cache);
+      assert.equal(res.headers.get('cache-control'), expectedCache(path, cache));
     });
   }
 
@@ -191,7 +211,7 @@ describe('allowlist', () => {
 
   for (const [path, status, error] of rejected) {
     test(`rejects ${path.slice(0, 90) || '(empty path)'} with ${status} and no upstream call`, async () => {
-      const { res, calls, body } = await call(`/api/cg/${path}`);
+      const { res, calls, body } = await call(`/api/cg/${path}`, { init: { headers: authFor(path) } });
       assert.equal(res.status, status);
       assert.equal(body?.error, error);
       assert.equal(typeof body?.message, 'string');
@@ -339,10 +359,17 @@ describe('responses', () => {
 describe('health', () => {
   test('reports plan and whether a key is set, never the key', async () => {
     const cases: Array<[Env, Record<string, unknown>]> = [
-      [PRO, { ok: true, plan: 'pro', keyConfigured: true, upstream: 'pro-api.coingecko.com' }],
-      [{ COINGECKO_API_KEY: KEY, COINGECKO_PLAN: 'demo' }, { ok: true, plan: 'demo', keyConfigured: true, upstream: 'api.coingecko.com' }],
-      [{}, { ok: true, plan: 'demo', keyConfigured: false, upstream: 'api.coingecko.com' }],
-      [{ COINGECKO_PLAN: 'pro' }, { ok: true, plan: 'pro', keyConfigured: false, upstream: 'api.coingecko.com' }],
+      [PRO, { ok: true, plan: 'pro', keyConfigured: true, upstream: 'pro-api.coingecko.com', siws: true, sgtRpc: 'default' }],
+      [
+        { COINGECKO_API_KEY: KEY, COINGECKO_PLAN: 'demo' },
+        { ok: true, plan: 'demo', keyConfigured: true, upstream: 'api.coingecko.com', siws: true, sgtRpc: 'default' },
+      ],
+      [{}, { ok: true, plan: 'demo', keyConfigured: false, upstream: 'api.coingecko.com', siws: false, sgtRpc: 'default' }],
+      [
+        { COINGECKO_PLAN: 'pro', SESSION_SECRET: 'x'.repeat(40), SOLANA_RPC_URL: 'https://rpc.example/?api-key=SECRET-RPC' },
+        { ok: true, plan: 'pro', keyConfigured: false, upstream: 'api.coingecko.com', siws: true, sgtRpc: 'custom' },
+      ],
+      [{ COINGECKO_PLAN: 'pro', SESSION_SECRET: 'too-short' }, { ok: true, plan: 'pro', keyConfigured: false, upstream: 'api.coingecko.com', siws: false, sgtRpc: 'default' }],
     ];
     for (const [env, expected] of cases) {
       const { res, body, calls, text } = await call('/api/health', { env });
@@ -351,6 +378,7 @@ describe('health', () => {
       assert.equal(res.headers.get('cache-control'), 'no-store');
       assert.equal(calls.length, 0);
       assert.ok(!text.includes(KEY));
+      assert.ok(!text.includes('SECRET-RPC') && !text.includes('x'.repeat(40)));
     }
   });
 });
