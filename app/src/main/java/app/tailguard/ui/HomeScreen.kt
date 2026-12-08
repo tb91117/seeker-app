@@ -29,8 +29,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailguard.WalletUiState
+import app.tailguard.domain.KnownAssets
 import app.tailguard.domain.TargetParser
-import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import kotlinx.coroutines.launch
 
 /** Tokens anyone can try without a wallet (public mint addresses). */
@@ -45,9 +45,13 @@ val SAMPLE_TOKENS = listOf(
 fun HomeScreen(
     wallet: WalletUiState,
     scan: ScanUiState,
-    onConnect: () -> Unit,
-    onSignMessage: () -> Unit,
-    onDisconnect: () -> Unit,
+    skr: SkrUiState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onForgetWallet: () -> Unit,
+    onRetrySgt: () -> Unit,
+    onOpenXray: (address: String, sample: Boolean) -> Unit,
+    onRetrySkr: () -> Unit,
     onInputChange: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onScanAddress: (String) -> Unit,
@@ -66,9 +70,20 @@ fun HomeScreen(
     ) {
         Text("Tailguard", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "The price on screen isn't what you can sell for. Scan a Solana token before you buy.",
+            "The price on screen isn't what you can sell for. X-ray your wallet, or scan a Solana token before you buy.",
             style = MaterialTheme.typography.bodyMedium,
         )
+
+        WalletCard(
+            wallet = wallet,
+            onSignIn = onSignIn,
+            onSignOut = onSignOut,
+            onForgetWallet = onForgetWallet,
+            onRetrySgt = onRetrySgt,
+            onOpenXray = onOpenXray,
+        )
+
+        SkrCard(skr = skr, onOpen = { onScanAddress(KnownAssets.SKR) }, onRetry = onRetrySkr)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -124,28 +139,6 @@ fun HomeScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(16.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("Wallet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
-                if (wallet.address == null) {
-                    SeekerConnectButton(onClick = onConnect, enabled = !wallet.isLoading)
-                } else {
-                    Text(
-                        "Connected: ${wallet.address.take(4)}…${wallet.address.takeLast(4)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onSignMessage, enabled = !wallet.isLoading) { Text("Sign message") }
-                        OutlinedButton(onClick = onDisconnect, enabled = !wallet.isLoading) { Text("Disconnect") }
-                    }
-                }
-                wallet.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
     }
 }
 

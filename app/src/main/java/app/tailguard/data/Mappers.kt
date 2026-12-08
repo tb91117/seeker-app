@@ -66,6 +66,16 @@ object Mappers {
             .mapNotNull(::pool)
             .distinctBy { it.address }
         val launchpad = t?.launchpadDetails?.let { LaunchpadState(it.graduationPercentage.double(), it.completed) }
+        // GeckoTerminal leaves the token-level price empty for some thin tokens; the deepest pool still prices it.
+        val poolPrice = (pools?.data.orEmpty() + token?.included.orEmpty())
+            .sortedByDescending { it.attributes.reserveInUsd.double() ?: 0.0 }
+            .firstNotNullOfOrNull { p ->
+                when (mint) {
+                    relationshipAddress(p.relationships?.baseToken?.data?.id) -> p.attributes.baseTokenPriceUsd.double()
+                    relationshipAddress(p.relationships?.quoteToken?.data?.id) -> p.attributes.quoteTokenPriceUsd.double()
+                    else -> null
+                }?.takeIf { it > 0 }
+            }
         return TokenSnapshot(
             address = mint,
             name = i?.name ?: t?.name,
@@ -73,7 +83,7 @@ object Mappers {
             decimals = i?.decimals.int() ?: t?.decimals.int(),
             imageUrl = (i?.imageUrl ?: t?.imageUrl)?.takeIf { it.startsWith("https://") && !it.endsWith("missing.png") },
             coingeckoCoinId = i?.coingeckoCoinId ?: t?.coingeckoCoinId,
-            priceUsd = t?.priceUsd.double(),
+            priceUsd = t?.priceUsd.double() ?: poolPrice,
             fdvUsd = t?.fdvUsd.double(),
             marketCapUsd = t?.marketCapUsd.double(),
             volume24hUsd = t?.volumeUsd?.get("h24").double(),

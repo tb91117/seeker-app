@@ -100,6 +100,9 @@ object KnownAssets {
     const val USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
     const val USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 
+    /** SKR, the Seeker / Solana Mobile token (CoinGecko id `seeker`). */
+    const val SKR = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
+
     /** Quote assets: SOL, major stablecoins and large liquid-staking SOL tokens. */
     val QUOTE_ASSETS: Set<String> = setOf(
         WSOL,

@@ -17,6 +17,11 @@ import app.tailguard.ui.CardState
 import app.tailguard.ui.HomeScreen
 import app.tailguard.ui.RiskCardScreen
 import app.tailguard.ui.ScanViewModel
+import app.tailguard.ui.SkrViewModel
+import app.tailguard.ui.XrayScreen
+import app.tailguard.ui.XrayState
+import app.tailguard.ui.XrayViewModel
+import app.tailguard.domain.SampleWallet
 import app.tailguard.ui.theme.TailguardTheme
 import app.tailguard.ui.tokenTarget
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
@@ -25,6 +30,8 @@ class MainActivity : ComponentActivity() {
 
     private val walletViewModel: MainViewModel by viewModels()
     private val scanViewModel: ScanViewModel by viewModels()
+    private val xrayViewModel: XrayViewModel by viewModels()
+    private val skrViewModel: SkrViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,26 +42,47 @@ class MainActivity : ComponentActivity() {
             TailguardTheme {
                 val wallet by walletViewModel.uiState.collectAsStateWithLifecycle()
                 val scan by scanViewModel.state.collectAsStateWithLifecycle()
+                val xray by xrayViewModel.state.collectAsStateWithLifecycle()
+                val skr by skrViewModel.state.collectAsStateWithLifecycle()
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    if (scan.card == CardState.Idle) {
-                        HomeScreen(
+                    when {
+                        // The risk card sits on top; closing it returns to the X-ray if one is open.
+                        scan.card != CardState.Idle -> {
+                            BackHandler { scanViewModel.closeCard() }
+                            RiskCardScreen(
+                                card = scan.card,
+                                onBack = scanViewModel::closeCard,
+                                onRetry = scanViewModel::retry,
+                                modifier = Modifier.padding(innerPadding),
+                            )
+                        }
+                        xray != XrayState.Hidden -> {
+                            BackHandler { xrayViewModel.close() }
+                            XrayScreen(
+                                state = xray,
+                                signedIn = wallet.session != null,
+                                onBack = xrayViewModel::close,
+                                onRefresh = xrayViewModel::refresh,
+                                onOpenToken = { scanViewModel.scan(tokenTarget(it)) },
+                                onSignIn = { walletViewModel.signIn(this) },
+                                onSample = { xrayViewModel.open(SampleWallet.ADDRESS, sample = true) },
+                                modifier = Modifier.padding(innerPadding),
+                            )
+                        }
+                        else -> HomeScreen(
                             wallet = wallet,
                             scan = scan,
-                            onConnect = { walletViewModel.connect(this) },
-                            onSignMessage = { walletViewModel.signMessage(this, "Hello from Tailguard!") },
-                            onDisconnect = { walletViewModel.disconnect() },
+                            skr = skr,
+                            onSignIn = { walletViewModel.signIn(this) },
+                            onSignOut = { walletViewModel.signOut() },
+                            onForgetWallet = { walletViewModel.forgetWallet() },
+                            onRetrySgt = walletViewModel::retrySgt,
+                            onOpenXray = { address, sample -> xrayViewModel.open(address, sample) },
+                            onRetrySkr = skrViewModel::refresh,
                             onInputChange = scanViewModel::onInputChange,
                             onSubmit = { scanViewModel.submit(it) },
                             onScanAddress = { scanViewModel.scan(tokenTarget(it)) },
-                            modifier = Modifier.padding(innerPadding),
-                        )
-                    } else {
-                        BackHandler { scanViewModel.closeCard() }
-                        RiskCardScreen(
-                            card = scan.card,
-                            onBack = scanViewModel::closeCard,
-                            onRetry = scanViewModel::retry,
                             modifier = Modifier.padding(innerPadding),
                         )
                     }

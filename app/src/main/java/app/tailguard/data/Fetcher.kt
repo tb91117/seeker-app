@@ -14,8 +14,15 @@ data class Fetched(val body: String, val fetchedAtMs: Long, val source: Source) 
     enum class Source { NETWORK, MEMORY, DISK, STALE }
 }
 
-/** An HTTP error from the backend or CoinGecko (passed through), e.g. 404 for an unknown token. */
-class ApiException(val status: Int, message: String) : IOException(message)
+/**
+ * An HTTP error from the backend or CoinGecko (passed through), e.g. 404 for an unknown token. [code] is the
+ * backend's `error` field when it sent one, e.g. `sign_in_required` or `session_invalid` for the routes that
+ * need a wallet sign-in.
+ */
+class ApiException(val status: Int, message: String, val code: String? = null) : IOException(message) {
+    /** The backend wants a (new) wallet sign-in for this route. */
+    val needsSignIn: Boolean get() = status == 401 && (code == "sign_in_required" || code == "session_invalid")
+}
 
 /** GETs a backend path such as `/api/cg/onchain/...` and returns the JSON body. */
 interface JsonFetcher {
@@ -30,32 +37,37 @@ fun jsonFetcher(block: suspend (path: String) -> Fetched): JsonFetcher = object 
 /**
  * OkHttp against the Tailguard backend. The base URL comes from BuildConfig (the deployed backend by
  * default). The app never holds a CoinGecko key: the backend adds it server-side.
+ *
+ * [sessionToken] supplies the wallet sign-in session (SIWS, verified by the backend). It is sent only to the
+ * routes that need it ([ApiPaths.needsSession]), so the other answers stay shareable in the backend's CDN cache.
  */
 class OkHttpFetcher(
     private val baseUrl: String,
     private val client: OkHttpClient = defaultClient(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val sessionToken: () -> String? = { null },
 ) : JsonFetcher {
 
     override suspend fun fetch(path: String): Fetched = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
+        val builder = Request.Builder()
             .url(baseUrl.trimEnd('/') + path)
             .header("Accept", "application/json")
             .get()
-            .build()
-        client.newCall(request).execute().use { response ->
+        if (ApiPaths.needsSession(path)) sessionToken()?.let { builder.header("Authorization", "Bearer $it") }
+        client.newCall(builder.build()).execute().use { response ->
             val body = response.body.string()
-            if (!response.isSuccessful) {
-                val message = runCatching { TailguardJson.decodeFromString<ApiErrorBody>(body) }.getOrNull()
-                    ?.let { it.message ?: it.error }
-                    ?: "HTTP ${response.code}"
-                throw ApiException(response.code, message)
-            }
+            if (!response.isSuccessful) throw apiError(response.code, body)
             Fetched(body, clock(), Fetched.Source.NETWORK)
         }
     }
 
     companion object {
+        /** Turns a backend error body (`{error, message}`) into an [ApiException]. */
+        fun apiError(status: Int, body: String): ApiException {
+            val parsed = runCatching { TailguardJson.decodeFromString<ApiErrorBody>(body) }.getOrNull()
+            return ApiException(status, parsed?.message ?: parsed?.error ?: "HTTP $status", parsed?.error)
+        }
+
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)

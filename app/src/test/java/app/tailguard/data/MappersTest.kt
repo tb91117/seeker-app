@@ -85,6 +85,26 @@ class MappersTest {
     }
 
     @Test
+    fun withoutATokenPriceTheDeepestPoolPricesTheToken() {
+        // GeckoTerminal leaves `price_usd` null on the token call for some thin tokens (seen on Dec 8 for a
+        // pump.fun token in the sample wallet); the pools still carry the token's price.
+        val pools = TailguardJson.decodeFromString(PoolListResponse.serializer(), Fixtures.text("qbtc-pools"))
+        val s = Mappers.snapshot(Fixtures.QBTC, info = null, token = null, pools = pools, holders = null)
+        val deepest = pools.data.maxBy { it.attributes.reserveInUsd.double() ?: 0.0 }
+        val expected = if (relationshipAddress(deepest.relationships?.baseToken?.data?.id) == Fixtures.QBTC) {
+            deepest.attributes.baseTokenPriceUsd.double()
+        } else {
+            deepest.attributes.quoteTokenPriceUsd.double()
+        }
+        assertNotNull(expected)
+        assertEquals(expected!!, s.priceUsd!!, 0.0)
+        // The token call's own price still wins when it has one.
+        val token = TailguardJson.decodeFromString(TokenResponse.serializer(), Fixtures.text("qbtc-token"))
+        val withToken = Mappers.snapshot(Fixtures.QBTC, info = null, token = token, pools = pools, holders = null)
+        assertEquals(token.data!!.attributes.priceUsd.double(), withToken.priceUsd)
+    }
+
+    @Test
     fun missingCallsGiveUnknownsInsteadOfFailing() {
         val s = Mappers.snapshot(Fixtures.SKR, info = null, token = null, pools = null, holders = null)
         assertFalse(s.infoAvailable)
