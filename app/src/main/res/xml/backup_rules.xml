@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backups (API 30 and lower): the wallet sign-in session (shared prefs "auth") stays on this device. -->
+<!-- Backups (API 30 and lower): the wallet sign-in session (shared prefs "auth") and the
+     widget's last X-ray (shared prefs "widget", it can hold the signed-in wallet's values) stay on this device. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="auth.xml" />
+    <exclude domain="sharedpref" path="widget.xml" />
 </full-backup-content>

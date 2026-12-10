@@ -1,5 +1,10 @@
 package app.tailguard.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +49,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailguard.data.TokenLoad
+import androidx.core.content.ContextCompat
 import app.tailguard.domain.ExitEstimator
+import app.tailguard.domain.Jupiter
 import app.tailguard.domain.Money
 import app.tailguard.domain.RiskEngine
 import app.tailguard.domain.TokenSnapshot
+import app.tailguard.domain.WatchItem
+import app.tailguard.domain.WatchRules
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -98,6 +109,9 @@ fun RiskCardScreen(
     card: CardState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    watchItems: List<WatchItem>,
+    onWatch: (TokenLoad, RiskEngine.Report, WatchRules) -> Unit,
+    onUnwatch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -123,13 +137,27 @@ fun RiskCardScreen(
                 Text("Address: ${card.target.address}", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onRetry) { Text("Try again") }
             }
-            is CardState.Loaded -> LoadedCard(card.load, card.report, card.nowEpochSec)
+            is CardState.Loaded -> LoadedCard(
+                load = card.load,
+                report = card.report,
+                nowEpochSec = card.nowEpochSec,
+                watch = watchItems.firstOrNull { it.mint == card.load.snapshot.address },
+                onWatch = onWatch,
+                onUnwatch = onUnwatch,
+            )
         }
     }
 }
 
 @Composable
-private fun LoadedCard(load: TokenLoad, report: RiskEngine.Report, nowEpochSec: Long) {
+private fun LoadedCard(
+    load: TokenLoad,
+    report: RiskEngine.Report,
+    nowEpochSec: Long,
+    watch: WatchItem?,
+    onWatch: (TokenLoad, RiskEngine.Report, WatchRules) -> Unit,
+    onUnwatch: (String) -> Unit,
+) {
     val token = load.snapshot
     val uriHandler = LocalUriHandler.current
     Column(
@@ -144,6 +172,7 @@ private fun LoadedCard(load: TokenLoad, report: RiskEngine.Report, nowEpochSec: 
             Text("Opened from pool ${short(load.resolvedFromPool)}.", style = MaterialTheme.typography.bodySmall)
         }
         VerdictBanner(report)
+        WatchAndSell(load, report, watch, onWatch, onUnwatch)
         ExitSection(token)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,6 +205,48 @@ private fun LoadedCard(load: TokenLoad, report: RiskEngine.Report, nowEpochSec: 
             }
         }
         Spacer(Modifier.padding(8.dp))
+    }
+}
+
+/** Watch (alert rules) and a link to sell on Jupiter. */
+@Composable
+private fun WatchAndSell(
+    load: TokenLoad,
+    report: RiskEngine.Report,
+    watch: WatchItem?,
+    onWatch: (TokenLoad, RiskEngine.Report, WatchRules) -> Unit,
+    onUnwatch: (String) -> Unit,
+) {
+    val token = load.snapshot
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    var dialog by rememberSaveable(token.address) { mutableStateOf(false) }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { dialog = true }) { Text(if (watch == null) "Watch" else "Watching · Edit") }
+            OutlinedButton(onClick = { uriHandler.openUri(Jupiter.sellUrl(token.address)) }) { Text("Sell on Jupiter") }
+        }
+        Text(
+            if (watch == null) "Watch: get an alert when the price, liquidity or risk changes. Jupiter opens in your browser or wallet app; Tailguard never signs a swap."
+            else "Watched since ${utcDateTime(watch.addedAtMs)} UTC. Jupiter opens in your browser or wallet app; Tailguard never signs a swap.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    if (dialog) {
+        WatchRulesDialog(
+            symbol = token.displaySymbol,
+            current = watch?.rules,
+            onSave = { rules ->
+                dialog = false
+                onWatch(load, report, rules)
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onUnwatch = watch?.let { item -> { dialog = false; onUnwatch(item.mint) } },
+            onDismiss = { dialog = false },
+        )
     }
 }
 
@@ -340,6 +411,9 @@ private fun SourceLine() {
 }
 
 private fun short(address: String) = if (address.length > 10) "${address.take(4)}…${address.takeLast(4)}" else address
+
+private fun utcDateTime(epochMs: Long): String =
+    DateTimeFormatter.ofPattern("MMM d HH:mm", java.util.Locale.US).withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(epochMs))
 
 private fun utcTime(epochMs: Long): String =
     DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(epochMs))

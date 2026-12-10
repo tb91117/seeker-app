@@ -27,6 +27,11 @@ object ApiPaths {
         "/api/cg/onchain/simple/networks/solana/token_price/$mint?include_market_cap=true&include_24hr_vol=true" +
             "&include_24hr_price_change=true&include_total_reserve_in_usd=true"
 
+    /** The same batch endpoint for the watchlist: price, 24 h change and liquidity for up to 30 tokens in one call. */
+    fun simpleTokenPrices(mints: List<String>) =
+        "/api/cg/onchain/simple/networks/solana/token_price/${mints.joinToString(",")}" +
+            "?include_24hr_price_change=true&include_total_reserve_in_usd=true"
+
     const val HEALTH = "/api/health"
     const val SIWS_NONCE = "/api/siws/nonce"
     const val SIWS_VERIFY = "/api/siws/verify"

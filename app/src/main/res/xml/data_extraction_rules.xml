@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backups and device transfer (API 31+): the wallet sign-in session (shared prefs "auth") stays on this device. -->
+<!-- Backups and device transfer (API 31+): the wallet sign-in session (shared prefs "auth") and the
+     widget's last X-ray (shared prefs "widget", it can hold the signed-in wallet's values) stay on this device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="auth.xml" />
+        <exclude domain="sharedpref" path="widget.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="auth.xml" />
+        <exclude domain="sharedpref" path="widget.xml" />
     </device-transfer>
 </data-extraction-rules>

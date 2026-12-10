@@ -10,6 +10,8 @@ import app.tailguard.domain.SkrMarket
 import app.tailguard.domain.WalletBalances
 import app.tailguard.domain.WalletHolding
 import app.tailguard.domain.WalletXray
+import app.tailguard.domain.WidgetModel
+import app.tailguard.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -113,6 +115,13 @@ class XrayViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }.awaitAll()
+        }
+
+        // The finished X-ray goes to the home-screen widget (not when it was built from saved, offline data).
+        val done = _state.value as? XrayState.Loaded ?: return
+        if (done.address == address && done.pending == 0 && !balances.stale) {
+            AppGraph.watchStore(getApplication()).saveXray(WidgetModel.snapshot(address, sample, done.summary, done.rows, System.currentTimeMillis()))
+            WidgetUpdater.update(getApplication())
         }
     }
 

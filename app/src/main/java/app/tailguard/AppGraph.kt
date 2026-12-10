@@ -4,9 +4,12 @@ import android.content.Context
 import app.tailguard.data.AuthApi
 import app.tailguard.data.CachingFetcher
 import app.tailguard.data.OkHttpFetcher
+import app.tailguard.data.QuoteRepository
 import app.tailguard.data.Session
 import app.tailguard.data.TokenRepository
 import app.tailguard.data.WalletRepository
+import app.tailguard.data.WatchStore
+import app.tailguard.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,12 @@ object AppGraph {
 
     @Volatile
     private var authApi: AuthApi? = null
+
+    @Volatile
+    private var watchStore: WatchStore? = null
+
+    @Volatile
+    private var quoteRepository: QuoteRepository? = null
 
     @Volatile
     private var sessionLoaded = false
@@ -57,6 +66,15 @@ object AppGraph {
         walletRepository ?: WalletRepository(fetcher(context)).also { walletRepository = it }
     }
 
+    /** The watchlist and the widget's last X-ray (shared by the app, the background check and the widget). */
+    fun watchStore(context: Context): WatchStore = watchStore ?: synchronized(this) {
+        watchStore ?: WatchStore(context.applicationContext).also { watchStore = it }
+    }
+
+    fun quoteRepository(context: Context): QuoteRepository = quoteRepository ?: synchronized(this) {
+        quoteRepository ?: QuoteRepository(fetcher(context)).also { quoteRepository = it }
+    }
+
     fun authApi(): AuthApi = authApi ?: synchronized(this) {
         authApi ?: AuthApi(apiBaseUrl).also { authApi = it }
     }
@@ -84,8 +102,13 @@ object AppGraph {
         }
         prefs.apply()
         _session.value = session
-        // Data fetched with a session (wallet balances, labelled holders) must not outlive it on this device.
-        if (session == null) fetcher?.clear()
+        // Data fetched with a session (wallet balances, labelled holders) must not outlive it on this device,
+        // and neither may the signed-in wallet's X-ray on the home-screen widget.
+        if (session == null) {
+            fetcher?.clear()
+            watchStore(context).clearOwnXray()
+            WidgetUpdater.update(context.applicationContext)
+        }
     }
 
     private const val PREFS = "auth"

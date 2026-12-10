@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Tailguard</string>
+    <string name="tile_label">Scan copied</string>
+    <string name="tile_subtitle">Tailguard</string>
+    <string name="widget_label">Tailguard X-ray</string>
+    <string name="widget_description">Your wallet\'s value if sold now, the riskiest holding and watchlist alerts.</string>
+    <!-- Widget layout defaults, shown until WidgetUpdater fills in the last X-ray (and in the widget picker). -->
+    <string name="widget_default_label">Wallet X-ray</string>
+    <string name="widget_refresh_description">Check the watchlist now</string>
+    <string name="widget_default_value">Open Tailguard</string>
+    <string name="widget_default_detail">X-ray your wallet (or the sample wallet) to see what selling it would really return.</string>
+    <string name="widget_default_watch">Watchlist empty: tap Watch on a risk card for alerts.</string>
+    <string name="widget_default_footer">Data: CoinGecko API</string>
 </resources>

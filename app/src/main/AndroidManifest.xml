@@ -4,6 +4,15 @@
 
     <!-- Market data comes from the Tailguard backend (a CoinGecko proxy); the app holds no API key. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Watchlist alerts (Android 13+ asks the user), and keeping the background check scheduled after a reboot. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- QR scanning; asked only when the user opens the scanner. Phones without a camera can import a picture. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -35,6 +44,40 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Background watchlist check (JobScheduler, every 15+ minutes while something is watched). -->
+        <service
+            android:name=".alerts.WatchJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Quick Settings tile "Scan copied". -->
+        <service
+            android:name=".tile.ScanTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_scan"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
+
+        <!-- Home-screen widget. -->
+        <receiver
+            android:name=".widget.TailguardWidget"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tailguard_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

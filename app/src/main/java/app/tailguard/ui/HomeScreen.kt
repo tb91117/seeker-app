@@ -55,6 +55,17 @@ fun HomeScreen(
     onInputChange: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onScanAddress: (String) -> Unit,
+    onScanQr: () -> Unit,
+    watch: WatchUiState,
+    onCheckNow: () -> Unit,
+    onUnwatch: (String) -> Unit,
+    onTestAlert: () -> Unit,
+    onAllowNotifications: () -> Unit,
+    canPinWidget: Boolean,
+    canAddTile: Boolean,
+    onAddWidget: () -> Unit,
+    onAddTile: () -> Unit,
+    shortcutMessage: String?,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboard.current
@@ -100,7 +111,7 @@ fun HomeScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSubmit(scan.input) }),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onClick = {
                         scope.launch {
                             val text = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }
@@ -108,9 +119,10 @@ fun HomeScreen(
                             if (text.isNullOrBlank()) onInputChange("") else onSubmit(text)
                         }
                     }) { Text("Paste & scan") }
+                    OutlinedButton(onClick = onScanQr) { Text("Scan QR") }
                     Button(onClick = { onSubmit(scan.input) }, enabled = scan.input.isNotBlank()) { Text("Scan") }
                 }
-                Text("Or share a token link to Tailguard from any app.", style = MaterialTheme.typography.bodySmall)
+                Text("Or share a token link to Tailguard from any app, or tap the \"Scan copied\" Quick Settings tile.", style = MaterialTheme.typography.bodySmall)
                 Text("Try one:", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SAMPLE_TOKENS.forEach { (symbol, mint) ->
@@ -119,6 +131,16 @@ fun HomeScreen(
                 }
             }
         }
+
+        WatchlistCard(
+            state = watch,
+            nowMs = System.currentTimeMillis(),
+            onOpen = onScanAddress,
+            onRemove = onUnwatch,
+            onCheckNow = onCheckNow,
+            onTestAlert = onTestAlert,
+            onAllowNotifications = onAllowNotifications,
+        )
 
         if (scan.recent.isNotEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -139,6 +161,13 @@ fun HomeScreen(
             }
         }
 
+        ShortcutsCard(
+            canPinWidget = canPinWidget,
+            canAddTile = canAddTile,
+            onAddWidget = onAddWidget,
+            onAddTile = onAddTile,
+            message = shortcutMessage,
+        )
     }
 }
 

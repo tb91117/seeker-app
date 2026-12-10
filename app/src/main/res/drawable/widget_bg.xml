@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark card that reads on any wallpaper (white text passes contrast on it). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F01B2330" />
+    <corners android:radius="20dp" />
+</shape>
