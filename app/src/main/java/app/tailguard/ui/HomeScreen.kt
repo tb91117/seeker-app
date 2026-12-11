@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,7 @@ fun HomeScreen(
     onAddWidget: () -> Unit,
     onAddTile: () -> Unit,
     shortcutMessage: String?,
+    onOpenExplore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboard.current
@@ -79,7 +82,7 @@ fun HomeScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Tailguard", style = MaterialTheme.typography.headlineMedium)
+        SectionTitle("Tailguard", style = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.primary))
         Text(
             "The price on screen isn't what you can sell for. X-ray your wallet, or scan a Solana token before you buy.",
             style = MaterialTheme.typography.bodyMedium,
@@ -98,7 +101,7 @@ fun HomeScreen(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Scan a token", style = MaterialTheme.typography.titleMedium)
+                SectionTitle("Scan a token")
                 OutlinedTextField(
                     value = scan.input,
                     onValueChange = onInputChange,
@@ -132,6 +135,17 @@ fun HomeScreen(
             }
         }
 
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle("Explore")
+                Text(
+                    "Trending and brand-new Solana pools, each pre-screened for red flags: pool age, liquidity and one-sided trading.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(onClick = onOpenExplore) { Text("Explore pools") }
+            }
+        }
+
         WatchlistCard(
             state = watch,
             nowMs = System.currentTimeMillis(),
@@ -145,7 +159,7 @@ fun HomeScreen(
         if (scan.recent.isNotEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Recent scans", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("Recent scans")
                     scan.recent.forEach { recent ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -154,7 +168,10 @@ fun HomeScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            OutlinedButton(onClick = { onScanAddress(recent.address) }) { Text("Open") }
+                            OutlinedButton(
+                                onClick = { onScanAddress(recent.address) },
+                                modifier = Modifier.semantics { contentDescription = "Open the risk card for ${recent.symbol}" },
+                            ) { Text("Open") }
                         }
                     }
                 }

@@ -6,7 +6,7 @@ package app.tailguard.domain
  * - Deep assets (native SOL and the quote assets in [KnownAssets.QUOTE_ASSETS]) count at screen value.
  * - The largest other holdings (up to [CHECKED_HOLDINGS], each worth at least [MIN_CHECK_VALUE_USD]) get the
  *   full Tailguard check: the same four calls and [RiskEngine] verdict as a scanned token, and the exit value
- *   from [ExitEstimator] (pools against SOL or a stablecoin only).
+ *   from [ExitEstimator] (pools against the quote assets only: SOL, stablecoins, wrapped BTC).
  * - Every other holding gets a quick estimate from CoinGecko's `total_reserve_in_usd` for the token (all its
  *   pools, any pair), with the same constant-product formula. It needs no extra call but is optimistic, so it is
  *   labelled as a quick estimate.
@@ -69,7 +69,7 @@ object WalletXray {
             val verdict: RiskEngine.Verdict,
             val score: Int,
             val headline: String,
-            /** From the SOL/stablecoin pools; null when there is no such pool (no honest estimate). */
+            /** From the quote-asset pools; null when there is no such pool (no honest estimate). */
             val exit: Exit?,
             val noDeepPool: Boolean,
         ) : Check

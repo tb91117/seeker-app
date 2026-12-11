@@ -179,7 +179,7 @@ class RiskEngineTest {
         val pools = listOf(pool("P1", base = MINT, quote = OTHER, reserve = 1_000_000.0, createdAt = now - 90 * 86_400L))
         val s = RiskEngine.assess(token(pools = pools), now).signal("liquidity")
         assertEquals(Level.BAD, s.level)
-        assertEquals("No SOL or stablecoin pool", s.title)
+        assertEquals("No SOL, stablecoin or BTC pool", s.title)
     }
 
     @Test

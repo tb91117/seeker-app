@@ -31,6 +31,8 @@ import app.tailguard.domain.SampleWallet
 import app.tailguard.domain.TargetParser
 import app.tailguard.tile.ScanTileService
 import app.tailguard.ui.CardState
+import app.tailguard.ui.ExploreScreen
+import app.tailguard.ui.ExploreViewModel
 import app.tailguard.ui.HomeScreen
 import app.tailguard.ui.QrScanScreen
 import app.tailguard.ui.RiskCardScreen
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val xrayViewModel: XrayViewModel by viewModels()
     private val skrViewModel: SkrViewModel by viewModels()
     private val watchViewModel: WatchViewModel by viewModels()
+    private val exploreViewModel: ExploreViewModel by viewModels()
 
     /** The Quick Settings tile asked for a clipboard scan; Android allows the read once this window has focus. */
     private var clipboardScanPending = false
@@ -75,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 val xray by xrayViewModel.state.collectAsStateWithLifecycle()
                 val skr by skrViewModel.state.collectAsStateWithLifecycle()
                 val watch by watchViewModel.state.collectAsStateWithLifecycle()
+                val explore by exploreViewModel.state.collectAsStateWithLifecycle()
                 val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                     watchViewModel.refreshPermission()
                 }
@@ -102,6 +106,10 @@ class MainActivity : ComponentActivity() {
                                 watchItems = watch.items,
                                 onWatch = watchViewModel::watch,
                                 onUnwatch = watchViewModel::unwatch,
+                                chart = scan.chart,
+                                chartRange = scan.chartRange,
+                                onChartRange = scanViewModel::selectChartRange,
+                                onChartRetry = scanViewModel::retryChart,
                                 modifier = Modifier.padding(innerPadding),
                             )
                         }
@@ -115,6 +123,18 @@ class MainActivity : ComponentActivity() {
                                 onOpenToken = { scanViewModel.scan(tokenTarget(it)) },
                                 onSignIn = { walletViewModel.signIn(this) },
                                 onSample = { xrayViewModel.open(SampleWallet.ADDRESS, sample = true) },
+                                modifier = Modifier.padding(innerPadding),
+                            )
+                        }
+                        // Explore sits under the risk card too: closing a card opened from the list returns to it.
+                        explore.visible -> {
+                            BackHandler { exploreViewModel.close() }
+                            ExploreScreen(
+                                state = explore,
+                                onBack = exploreViewModel::close,
+                                onRefresh = exploreViewModel::refresh,
+                                onSelect = exploreViewModel::select,
+                                onOpenToken = { scanViewModel.scan(tokenTarget(it)) },
                                 modifier = Modifier.padding(innerPadding),
                             )
                         }
@@ -145,6 +165,7 @@ class MainActivity : ComponentActivity() {
                             onAddWidget = { requestWidget() },
                             onAddTile = { requestTile() },
                             shortcutMessage = shortcutMessage,
+                            onOpenExplore = exploreViewModel::open,
                             modifier = Modifier.padding(innerPadding),
                         )
                     }
@@ -189,6 +210,7 @@ class MainActivity : ComponentActivity() {
             ACTION_OPEN_XRAY -> intent.getStringExtra(EXTRA_ADDRESS)?.takeIf(TargetParser::isAddress)?.let { address ->
                 showQr = false
                 scanViewModel.closeCard()
+                exploreViewModel.close()
                 xrayViewModel.open(address, sample = intent.getBooleanExtra(EXTRA_SAMPLE, false))
             }
             // The Quick Settings tile.

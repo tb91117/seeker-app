@@ -5,10 +5,15 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.tailguard.AppGraph
+import app.tailguard.data.ApiException
 import app.tailguard.data.ScanError
 import app.tailguard.data.TokenLoad
+import app.tailguard.domain.ChartRange
+import app.tailguard.domain.PriceSeries
 import app.tailguard.domain.RiskEngine
 import app.tailguard.domain.TargetParser
+import app.tailguard.domain.TokenSnapshot
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,20 +31,36 @@ sealed interface CardState {
     data class Failed(val target: TargetParser.Target, val message: String, val notFound: Boolean) : CardState
 }
 
+/** The risk card's price chart (loaded after the card, so the card never waits for it). */
+sealed interface ChartState {
+    data object Idle : ChartState
+    data class Loading(val range: ChartRange) : ChartState
+    data class Loaded(val series: PriceSeries, val fetchedAtMs: Long, val stale: Boolean) : ChartState
+    /** The pool had fewer than two candles in the window. */
+    data class Empty(val range: ChartRange, val poolName: String) : ChartState
+    /** The token has no pool to chart. */
+    data object NoPool : ChartState
+    data class Failed(val range: ChartRange, val message: String) : ChartState
+}
+
 data class ScanUiState(
     val input: String = "",
     val inputError: String? = null,
     val recent: List<RecentScan> = emptyList(),
     val card: CardState = CardState.Idle,
+    val chart: ChartState = ChartState.Idle,
+    val chartRange: ChartRange = ChartRange.WEEK,
 )
 
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppGraph.repository(application)
+    private val charts = AppGraph.chartRepository(application)
     private val prefs = application.getSharedPreferences("scans", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(ScanUiState(recent = readRecent()))
     val state: StateFlow<ScanUiState> = _state.asStateFlow()
     private var job: Job? = null
+    private var chartJob: Job? = null
 
     fun onInputChange(text: String) = _state.update { it.copy(input = text, inputError = null) }
 
@@ -57,7 +78,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun scan(target: TargetParser.Target) {
         job?.cancel()
-        _state.update { it.copy(card = CardState.Loading(target)) }
+        chartJob?.cancel()
+        _state.update { it.copy(card = CardState.Loading(target), chart = ChartState.Idle) }
         job = viewModelScope.launch {
             val card = try {
                 val load = repository.load(target)
@@ -73,6 +95,42 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 CardState.Failed(target, "Scan failed: ${e.message ?: e.javaClass.simpleName}", notFound = false)
             }
             _state.update { it.copy(card = card) }
+            if (card is CardState.Loaded) loadChart(card.load.snapshot, _state.value.chartRange)
+        }
+    }
+
+    /** Shows the chart for another window (24H / 7D / 30D). */
+    fun selectChartRange(range: ChartRange) {
+        _state.update { it.copy(chartRange = range) }
+        (_state.value.card as? CardState.Loaded)?.let { loadChart(it.load.snapshot, range) }
+    }
+
+    fun retryChart() = selectChartRange(_state.value.chartRange)
+
+    private fun loadChart(token: TokenSnapshot, range: ChartRange) {
+        chartJob?.cancel()
+        _state.update { it.copy(chart = ChartState.Loading(range)) }
+        chartJob = viewModelScope.launch {
+            val chart = try {
+                val load = charts.load(token, range)
+                when {
+                    load == null -> ChartState.NoPool
+                    load.series == null -> ChartState.Empty(range, load.pool.name)
+                    else -> ChartState.Loaded(load.series, load.fetchedAtMs, load.stale)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                ChartState.Failed(range, "the data service answered ${e.status}")
+            } catch (e: IOException) {
+                ChartState.Failed(range, "couldn't reach the Tailguard server")
+            } catch (e: Exception) {
+                ChartState.Failed(range, e.message ?: e.javaClass.simpleName)
+            }
+            // Only if the same token is still on screen.
+            if ((_state.value.card as? CardState.Loaded)?.load?.snapshot?.address == token.address) {
+                _state.update { it.copy(chart = chart) }
+            }
         }
     }
 
@@ -86,7 +144,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeCard() {
         job?.cancel()
-        _state.update { it.copy(card = CardState.Idle) }
+        chartJob?.cancel()
+        _state.update { it.copy(card = CardState.Idle, chart = ChartState.Idle) }
     }
 
     private fun remember(scan: RecentScan) {

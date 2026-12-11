@@ -3,6 +3,8 @@ package app.tailguard
 import android.content.Context
 import app.tailguard.data.AuthApi
 import app.tailguard.data.CachingFetcher
+import app.tailguard.data.ChartRepository
+import app.tailguard.data.ExploreRepository
 import app.tailguard.data.OkHttpFetcher
 import app.tailguard.data.QuoteRepository
 import app.tailguard.data.Session
@@ -34,6 +36,12 @@ object AppGraph {
 
     @Volatile
     private var quoteRepository: QuoteRepository? = null
+
+    @Volatile
+    private var chartRepository: ChartRepository? = null
+
+    @Volatile
+    private var exploreRepository: ExploreRepository? = null
 
     @Volatile
     private var sessionLoaded = false
@@ -73,6 +81,14 @@ object AppGraph {
 
     fun quoteRepository(context: Context): QuoteRepository = quoteRepository ?: synchronized(this) {
         quoteRepository ?: QuoteRepository(fetcher(context)).also { quoteRepository = it }
+    }
+
+    fun chartRepository(context: Context): ChartRepository = chartRepository ?: synchronized(this) {
+        chartRepository ?: ChartRepository(fetcher(context)).also { chartRepository = it }
+    }
+
+    fun exploreRepository(context: Context): ExploreRepository = exploreRepository ?: synchronized(this) {
+        exploreRepository ?: ExploreRepository(fetcher(context)).also { exploreRepository = it }
     }
 
     fun authApi(): AuthApi = authApi ?: synchronized(this) {

@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailguard.data.TokenLoad
 import androidx.core.content.ContextCompat
+import app.tailguard.domain.ChartRange
+import app.tailguard.domain.DexNames
 import app.tailguard.domain.ExitEstimator
 import app.tailguard.domain.Jupiter
 import app.tailguard.domain.Money
@@ -112,31 +115,33 @@ fun RiskCardScreen(
     watchItems: List<WatchItem>,
     onWatch: (TokenLoad, RiskEngine.Report, WatchRules) -> Unit,
     onUnwatch: (String) -> Unit,
+    chart: ChartState,
+    chartRange: ChartRange,
+    onChartRange: (ChartRange) -> Unit,
+    onChartRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            TextButton(onClick = onBack) { Text("‹ Back") }
-            Spacer(Modifier.weight(1f))
-            if (card is CardState.Loaded || card is CardState.Failed) {
-                TextButton(onClick = onRetry) { Text("Refresh") }
-            }
-        }
+        ScreenTopBar(
+            title = null,
+            onBack = onBack,
+            actionLabel = if (card is CardState.Loaded || card is CardState.Failed) "Refresh" else null,
+            onAction = onRetry,
+        )
         when (card) {
             CardState.Idle -> Unit
-            is CardState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text("Checking ${short(card.target.address)}…")
-                    Text("Data from CoinGecko API", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            is CardState.Failed -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (card.notFound) "Not found" else "Couldn't load", style = MaterialTheme.typography.titleLarge)
-                Text(card.message)
-                Text("Address: ${card.target.address}", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onRetry) { Text("Try again") }
-            }
+            is CardState.Loading -> LoadingState("Checking ${short(card.target.address)}…")
+            is CardState.Failed -> MessageState(
+                title = if (card.notFound) "Not found" else "Couldn't load",
+                message = if (card.notFound) {
+                    "${card.message} Check that it is a Solana token mint or pool address, or a link to one."
+                } else {
+                    card.message
+                },
+                actionLabel = "Try again",
+                onAction = onRetry,
+                footer = "Address: ${card.target.address}",
+            )
             is CardState.Loaded -> LoadedCard(
                 load = card.load,
                 report = card.report,
@@ -144,6 +149,10 @@ fun RiskCardScreen(
                 watch = watchItems.firstOrNull { it.mint == card.load.snapshot.address },
                 onWatch = onWatch,
                 onUnwatch = onUnwatch,
+                chart = chart,
+                chartRange = chartRange,
+                onChartRange = onChartRange,
+                onChartRetry = onChartRetry,
             )
         }
     }
@@ -157,6 +166,10 @@ private fun LoadedCard(
     watch: WatchItem?,
     onWatch: (TokenLoad, RiskEngine.Report, WatchRules) -> Unit,
     onUnwatch: (String) -> Unit,
+    chart: ChartState,
+    chartRange: ChartRange,
+    onChartRange: (ChartRange) -> Unit,
+    onChartRetry: () -> Unit,
 ) {
     val token = load.snapshot
     val uriHandler = LocalUriHandler.current
@@ -174,9 +187,10 @@ private fun LoadedCard(
         VerdictBanner(report)
         WatchAndSell(load, report, watch, onWatch, onUnwatch)
         ExitSection(token)
+        PriceChartCard(state = chart, range = chartRange, onRange = onChartRange, onRetry = onChartRetry)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Checks", style = MaterialTheme.typography.titleMedium)
+                SectionTitle("Checks")
                 report.signals.forEach { SignalRow(it) }
                 SourceLine()
             }
@@ -294,14 +308,28 @@ private fun VerdictBanner(report: RiskEngine.Report) {
     }
 }
 
+private fun levelSpoken(level: RiskEngine.Level): String = when (level) {
+    RiskEngine.Level.BAD -> "Risk"
+    RiskEngine.Level.WARN -> "Warning"
+    RiskEngine.Level.GOOD -> "OK"
+    RiskEngine.Level.INFO -> "Note"
+    RiskEngine.Level.UNKNOWN -> "Unknown"
+}
+
 @Composable
 private fun SignalRow(signal: RiskEngine.Signal) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+    // One TalkBack stop per check: "Warning. Mint authority on. Someone can create more tokens…"
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    ) {
         Surface(color = levelColor(signal.level), contentColor = Color.White, shape = RoundedCornerShape(6.dp)) {
             Text(
                 levelLabel(signal.level),
                 style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.width(44.dp).padding(vertical = 4.dp),
+                modifier = Modifier.widthIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 4.dp)
+                    .semantics { contentDescription = levelSpoken(signal.level) },
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
@@ -317,14 +345,14 @@ private fun ExitSection(token: TokenSnapshot) {
     var custom by rememberSaveable(token.address) { mutableStateOf("") }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("If you sold now (estimate)", style = MaterialTheme.typography.titleMedium)
+            SectionTitle("If you sold now (estimate)")
             when (val probe = ExitEstimator.estimate(token, 1000.0)) {
                 ExitEstimator.DeepAsset -> Text(
                     "A major asset with deep liquidity across many pools and venues: everyday amounts sell at about the screen price.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 is ExitEstimator.NoLiquidity -> Text(
-                    "No pool pairs this token with SOL or a major stablecoin, so there is no honest exit estimate. Selling may be hard.",
+                    "No pool pairs this token with SOL, a major stablecoin or wrapped BTC, so there is no honest exit estimate. Selling may be hard.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 is ExitEstimator.Estimate -> {
@@ -342,7 +370,7 @@ private fun ExitSection(token: TokenSnapshot) {
                         Text("Largest sale within 5% price impact: about ${Money.usdCompact(it)}.", style = MaterialTheme.typography.bodyMedium)
                     }
                     Text(
-                        "Model: constant-product pools against SOL/stablecoins, ${probe.poolsUsed} pool${if (probe.poolsUsed == 1) "" else "s"}, " +
+                        "Model: constant-product pools against SOL, stablecoins or BTC, ${probe.poolsUsed} pool${if (probe.poolsUsed == 1) "" else "s"}, " +
                             "depth ${Money.usdCompact(probe.depthUsd)}. Confidence ${probe.confidence.name.lowercase()}. " +
                             probe.notes.joinToString(" "),
                         style = MaterialTheme.typography.bodySmall,
@@ -372,7 +400,7 @@ private fun ExitRow(token: TokenSnapshot, amount: Double) {
 private fun MarketSection(token: TokenSnapshot, nowEpochSec: Long) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Market", style = MaterialTheme.typography.titleMedium)
+            SectionTitle("Market")
             KeyValue("FDV", token.fdvUsd?.let(Money::usdCompact))
             KeyValue("Market cap", token.marketCapUsd?.let(Money::usdCompact))
             KeyValue("Token reserve in pools", token.totalReserveUsd?.let(Money::usdCompact))
@@ -384,7 +412,7 @@ private fun MarketSection(token: TokenSnapshot, nowEpochSec: Long) {
                 pools.forEach { pool ->
                     val age = pool.createdAtEpochSec?.let { RiskEngine.formatAge((nowEpochSec - it).coerceAtLeast(0)) } ?: "age unknown"
                     Text(
-                        "${pool.name} · ${pool.dexId ?: "dex?"} · ${pool.reserveUsd?.let(Money::usdCompact) ?: "liquidity unknown"} · $age",
+                        "${pool.name} · ${DexNames.display(pool.dexId) ?: "dex?"} · ${pool.reserveUsd?.let(Money::usdCompact) ?: "liquidity unknown"} · $age",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

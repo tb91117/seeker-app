@@ -103,7 +103,10 @@ object KnownAssets {
     /** SKR, the Seeker / Solana Mobile token (CoinGecko id `seeker`). */
     const val SKR = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
 
-    /** Quote assets: SOL, major stablecoins and large liquid-staking SOL tokens. */
+    /**
+     * Quote assets: SOL, major stablecoins, large liquid-staking SOL tokens and the two big wrapped BTCs (pump.fun now
+     * pairs some launches with WBTC; WBTC and cbBTC had $4.1M and $8.8M in Solana pools on 2026-12-11).
+     */
     val QUOTE_ASSETS: Set<String> = setOf(
         WSOL,
         USDC,
@@ -113,6 +116,8 @@ object KnownAssets {
         "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn", // JitoSOL
         "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1", // bSOL
         "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v", // JupSOL
+        "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", // WBTC (Wormhole)
+        "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij", // cbBTC (Coinbase)
     )
 
     fun isQuoteAsset(address: String?): Boolean = address != null && address in QUOTE_ASSETS

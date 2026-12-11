@@ -44,7 +44,7 @@ data class WidgetLines(
 
 object WidgetModel {
 
-    /** The checked holding to warn about first: High risk, then no SOL/stablecoin pool, then Caution; ties by exit impact and value. */
+    /** The checked holding to warn about first: High risk, then no SOL/stablecoin/BTC pool, then Caution; ties by exit impact and value. */
     fun riskiest(rows: List<WalletXray.Row>): WalletXray.Row? = rows
         .filter { row -> (row.check as? WalletXray.Check.Done)?.let { d -> severity(d) > 0 } == true }
         .maxWithOrNull(
@@ -119,7 +119,7 @@ object WidgetModel {
         val riskiest = xray.riskiestSymbol?.let { symbol ->
             val what = when {
                 xray.riskiestVerdict == RiskEngine.Verdict.HIGH_RISK -> "High risk"
-                xray.riskiestNoDeepPool -> "no SOL/stablecoin pool"
+                xray.riskiestNoDeepPool -> "no SOL/stablecoin/BTC pool"
                 else -> xray.riskiestVerdict?.label ?: "risky"
             }
             val impact = xray.riskiestImpactPct?.let { if (it < 0.1) " · exit <0.1%" else " · exit −" + Money.pct(it) }.orEmpty()

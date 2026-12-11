@@ -1,21 +1,12 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# Tailguard release build: R8 with minify and resource shrinking (app/build.gradle.kts).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# No project rules are needed so far. Checked on 2026-12-11 with the R8 build on an API 35 emulator: home, risk
+# card, price chart (all ranges, touch readout), Explore (both lists, open a card and back), Wallet X-ray, the
+# watchlist job and alerts, the home-screen widget, the "Scan copied" tile, QR picture import and the wallet
+# sign-in, with no crash.
+# - kotlinx.serialization: the library's bundled rules keep the serializers of @Serializable classes, and the app
+#   always calls Foo.serializer() directly (no reflective lookups).
+# - CameraX, ZXing core, OkHttp and Seeker Connect ship their own consumer rules or need none.
+# - The activity, JobService, TileService and widget receiver are manifest classes, which AAPT's rules keep.
+#
+# Add a rule here only together with the class that failed and the screen where it broke.

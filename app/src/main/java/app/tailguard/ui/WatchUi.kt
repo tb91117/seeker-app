@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -144,7 +146,7 @@ fun WatchlistCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                SectionTitle("Watchlist", Modifier.weight(1f))
                 if (state.items.isNotEmpty()) {
                     OutlinedButton(onClick = onCheckNow, enabled = !state.checking) { Text(if (state.checking) "Checking…" else "Check now") }
                 }
@@ -198,8 +200,8 @@ private fun WatchRow(item: WatchItem, nowMs: Long, onOpen: (String) -> Unit, onR
         }
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onOpen(item.mint) }) { Text("Risk card") }
-            TextButton(onClick = { onRemove(item.mint) }) { Text("Remove") }
+            TextButton(onClick = { onOpen(item.mint) }, modifier = Modifier.semantics { contentDescription = "Risk card for ${item.symbol}" }) { Text("Risk card") }
+            TextButton(onClick = { onRemove(item.mint) }, modifier = Modifier.semantics { contentDescription = "Stop watching ${item.symbol}" }) { Text("Remove") }
         }
     }
 }
@@ -215,7 +217,7 @@ fun ShortcutsCard(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Phone shortcuts", style = MaterialTheme.typography.titleMedium)
+            SectionTitle("Phone shortcuts")
             Text(
                 "Home-screen widget: what your wallet would sell for now, its riskiest holding and the latest alert.",
                 style = MaterialTheme.typography.bodyMedium,

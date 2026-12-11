@@ -84,6 +84,36 @@ data class PoolListResponse(val data: List<PoolDto> = emptyList())
 @Serializable
 data class PoolResponse(val data: PoolDto? = null)
 
+/** A token or dex object in a pool list's `included` array (`include=base_token,quote_token,dex`). */
+@Serializable
+data class IncludedAttributesDto(
+    val address: String? = null,
+    val name: String? = null,
+    val symbol: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("coingecko_coin_id") val coingeckoCoinId: String? = null,
+)
+
+@Serializable
+data class IncludedDto(val id: String? = null, val type: String? = null, val attributes: IncludedAttributesDto = IncludedAttributesDto())
+
+/** `GET /onchain/networks/solana/trending_pools` and `/new_pools` with `include=base_token,quote_token,dex`. */
+@Serializable
+data class PoolPageResponse(val data: List<PoolDto> = emptyList(), val included: List<IncludedDto> = emptyList())
+
+// --- OHLCV (price history of one pool) ---------------------------------------------------------------------
+
+/** Each row is `[timestamp, open, high, low, close, volume]`, newest first. */
+@Serializable
+data class OhlcvAttributesDto(@SerialName("ohlcv_list") val ohlcvList: List<List<JsonPrimitive?>> = emptyList())
+
+@Serializable
+data class OhlcvDataDto(val id: String? = null, val attributes: OhlcvAttributesDto = OhlcvAttributesDto())
+
+/** `GET /onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}?currency=usd&token={mint}` */
+@Serializable
+data class OhlcvResponse(val data: OhlcvDataDto? = null)
+
 // --- Token (market data) -----------------------------------------------------------------------------------
 
 @Serializable

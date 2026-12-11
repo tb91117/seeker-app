@@ -240,14 +240,14 @@ object RiskEngine {
         }
         val usable = ExitEstimator.usablePools(t)
         if (usable.isEmpty()) {
-            return Signal("liquidity", "No SOL or stablecoin pool", Level.BAD, "None of the ${t.pools.size} pools pairs it with SOL or a major stablecoin, so selling for real money is hard.", Weights.LIQUIDITY_NONE)
+            return Signal("liquidity", "No SOL, stablecoin or BTC pool", Level.BAD, "None of the ${t.pools.size} pools pairs it with SOL, a major stablecoin or wrapped BTC, so selling for real money is hard.", Weights.LIQUIDITY_NONE)
         }
         val reserve = usable.sumOf { it.reserveUsd ?: 0.0 }
         val shown = Money.usdCompact(reserve)
         return when {
-            reserve < Thresholds.LIQUIDITY_LOW_USD -> Signal("liquidity", "Very low liquidity ($shown)", Level.BAD, "Only $shown (both sides) sits in pools against SOL or stablecoins. Small sales move the price a lot.", Weights.LIQUIDITY_LOW)
-            reserve < Thresholds.LIQUIDITY_OK_USD -> Signal("liquidity", "Low liquidity ($shown)", Level.WARN, "$shown (both sides) sits in pools against SOL or stablecoins.", Weights.LIQUIDITY_MID)
-            else -> Signal("liquidity", "Liquidity $shown", Level.GOOD, "$shown (both sides) sits in pools against SOL or stablecoins.")
+            reserve < Thresholds.LIQUIDITY_LOW_USD -> Signal("liquidity", "Very low liquidity ($shown)", Level.BAD, "Only $shown (both sides) sits in pools against SOL, stablecoins or BTC. Small sales move the price a lot.", Weights.LIQUIDITY_LOW)
+            reserve < Thresholds.LIQUIDITY_OK_USD -> Signal("liquidity", "Low liquidity ($shown)", Level.WARN, "$shown (both sides) sits in pools against SOL, stablecoins or BTC.", Weights.LIQUIDITY_MID)
+            else -> Signal("liquidity", "Liquidity $shown", Level.GOOD, "$shown (both sides) sits in pools against SOL, stablecoins or BTC.")
         }
     }
 
@@ -259,7 +259,7 @@ object RiskEngine {
         return when {
             buys >= Thresholds.MIN_BUYS_FOR_SELL_CHECK && sells == 0 -> Signal("buys_sells", "No sells in 24h", Level.BAD, "$buys buys and no sells in the last 24 hours: a typical sign that selling is blocked.", Weights.SELL_BLOCK, critical = true)
             buys >= Thresholds.MIN_BUYS_FOR_SELL_CHECK && sells < buys * Thresholds.ONE_SIDED_RATIO -> Signal("buys_sells", "Few sells in 24h", Level.WARN, "$buys buys but only $sells sells in the last 24 hours.", Weights.ONE_SIDED)
-            buys + sells < Thresholds.THIN_TRADING_TX -> Signal("buys_sells", "Very little trading", Level.WARN, "Only ${buys + sells} trades in the last 24 hours.", Weights.THIN_TRADING)
+            buys + sells < Thresholds.THIN_TRADING_TX -> Signal("buys_sells", "Very little trading", Level.WARN, "${tradeCount(buys + sells, "in the last 24 hours")}.", Weights.THIN_TRADING)
             else -> Signal("buys_sells", "Buys and sells both flowing", Level.GOOD, "$buys buys and $sells sells in the last 24 hours.")
         }
     }
@@ -283,6 +283,13 @@ object RiskEngine {
         value >= 10 -> "${value.roundToInt()}%"
         value >= 1 -> "%.1f%%".format(java.util.Locale.US, value)
         else -> "%.2f%%".format(java.util.Locale.US, value)
+    }
+
+    /** "No trades in …", "Only 1 trade in …", "Only 7 trades in …". */
+    internal fun tradeCount(n: Int, span: String): String = when (n) {
+        0 -> "No trades $span"
+        1 -> "Only 1 trade $span"
+        else -> "Only $n trades $span"
     }
 
     internal fun formatAge(seconds: Long): String {

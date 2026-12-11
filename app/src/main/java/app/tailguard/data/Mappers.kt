@@ -1,8 +1,13 @@
 package app.tailguard.data
 
+import app.tailguard.domain.Candle
+import app.tailguard.domain.DexNames
+import app.tailguard.domain.ExploreRow
 import app.tailguard.domain.HolderSnapshot
+import app.tailguard.domain.KnownAssets
 import app.tailguard.domain.LaunchpadState
 import app.tailguard.domain.PoolSnapshot
+import app.tailguard.domain.PreScreen
 import app.tailguard.domain.TokenSnapshot
 import app.tailguard.domain.TriState
 import app.tailguard.domain.TxCounts
@@ -32,6 +37,55 @@ object Mappers {
             priceChange24hPct = a.priceChangePercentage["h24"].double(),
             suspiciousReports = a.communitySusReport.int(),
         )
+    }
+
+    /** OHLCV rows (`[t, o, h, l, c, v]`, newest first) to candles; malformed rows are dropped. */
+    fun candles(response: OhlcvResponse?): List<Candle> = response?.data?.attributes?.ohlcvList.orEmpty().mapNotNull { row ->
+        if (row.size < 5) return@mapNotNull null
+        val time = row[0].long() ?: return@mapNotNull null
+        val open = row[1].double() ?: return@mapNotNull null
+        val high = row[2].double() ?: return@mapNotNull null
+        val low = row[3].double() ?: return@mapNotNull null
+        val close = row[4].double() ?: return@mapNotNull null
+        Candle(time, open, high, low, close, row.getOrNull(5).double()?.coerceAtLeast(0.0) ?: 0.0)
+    }
+
+    /**
+     * A trending / new pools page to Explore rows: one row per token (the first, i.e. best-ranked, pool wins),
+     * the token being the side that isn't SOL or a stablecoin. Pools of two quote assets (e.g. SOL / USDC) are
+     * left out: Explore is for the long tail.
+     */
+    fun exploreRows(page: PoolPageResponse, nowEpochSec: Long): List<ExploreRow> {
+        val tokens = page.included.filter { it.type == "token" }.associateBy { it.id }
+        val dexes = page.included.filter { it.type == "dex" }.associateBy { it.id }
+        val seen = HashSet<String>()
+        return page.data.mapIndexedNotNull { index, dto ->
+            val pool = pool(dto) ?: return@mapIndexedNotNull null
+            val base = pool.baseTokenAddress
+            val quote = pool.quoteTokenAddress
+            val tokenIsBase = base != null && !KnownAssets.isQuoteAsset(base)
+            val token = (if (tokenIsBase) base else quote)?.takeUnless { KnownAssets.isQuoteAsset(it) } ?: return@mapIndexedNotNull null
+            if (!seen.add(token)) return@mapIndexedNotNull null
+            val other = if (tokenIsBase) quote else base
+            val info = tokens[dto.relationships?.let { if (tokenIsBase) it.baseToken else it.quoteToken }?.data?.id]?.attributes
+            val otherInfo = tokens[dto.relationships?.let { if (tokenIsBase) it.quoteToken else it.baseToken }?.data?.id]?.attributes
+            val a = dto.attributes
+            ExploreRow(
+                rank = index + 1,
+                tokenAddress = token,
+                symbol = info?.symbol?.takeIf { it.isNotBlank() }
+                    ?: (if (tokenIsBase) pool.name.substringBefore(" / ") else pool.name.substringAfter(" / ", "")).trim().ifBlank { "${token.take(4)}…" },
+                name = info?.name?.takeIf { it.isNotBlank() },
+                quoteSymbol = otherInfo?.symbol ?: other?.let { "${it.take(4)}…" },
+                dexName = dexes[dto.relationships?.dex?.data?.id]?.attributes?.name ?: DexNames.display(pool.dexId),
+                priceUsd = (if (tokenIsBase) a.baseTokenPriceUsd else a.quoteTokenPriceUsd).double()?.takeIf { it > 0 },
+                // GeckoTerminal's pool FDV and price change describe the base token only.
+                fdvUsd = if (tokenIsBase) a.fdvUsd.double() else null,
+                change24hPct = if (tokenIsBase) pool.priceChange24hPct else null,
+                pool = pool,
+                preScreen = PreScreen.assess(pool, token, nowEpochSec),
+            )
+        }
     }
 
     fun holders(response: TopHoldersResponse?): List<HolderSnapshot>? {

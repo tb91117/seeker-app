@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.tailguard.SgtState
@@ -92,7 +91,7 @@ fun WalletCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Wallet X-ray", style = MaterialTheme.typography.titleMedium)
+            SectionTitle("Wallet X-ray")
             val session = wallet.session
             if (session == null) {
                 Text(
@@ -158,7 +157,7 @@ fun SkrCard(skr: SkrUiState, onOpen: () -> Unit, onRetry: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SKR · Seeker", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                SectionTitle("SKR · Seeker", Modifier.weight(1f))
                 TextButton(onClick = onOpen) { Text("Risk card") }
             }
             val market = skr.market
@@ -168,9 +167,9 @@ fun SkrCard(skr: SkrUiState, onOpen: () -> Unit, onRetry: () -> Unit) {
                         Text("$" + Money.price(market.priceUsd), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                         market.change24hPct?.let {
                             Text(
-                                (if (it >= 0) "+" else "") + Money.pct(it) + " 24h",
+                                signedPct(it) + " 24h",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = ExitColor(if (it >= 0) 0.0 else 10.0),
+                                color = if (isFlat(it)) MaterialTheme.colorScheme.onSurfaceVariant else trendColor(good = it >= 0),
                             )
                         }
                     }
@@ -222,24 +221,14 @@ fun XrayScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            TextButton(onClick = onBack) { Text("‹ Back") }
-            Text("Wallet X-ray", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            TextButton(onClick = onRefresh, enabled = state !is XrayState.Loading) { Text("Refresh") }
-        }
+        ScreenTopBar("Wallet X-ray", onBack, "Refresh", onRefresh, actionEnabled = state !is XrayState.Loading)
         when (state) {
             XrayState.Hidden -> Unit
-            is XrayState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text("Reading ${shortAddress(state.address)}…")
-                    Text("Data from CoinGecko API", style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            is XrayState.Loading -> LoadingState("Reading ${shortAddress(state.address)}…")
             is XrayState.Failed -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (state.sample) SampleBanner(state.address)
                 if (state.needsSignIn) {
-                    Text("Sign in to X-ray this wallet", style = MaterialTheme.typography.titleLarge)
+                    SectionTitle("Sign in to X-ray this wallet", style = MaterialTheme.typography.titleLarge)
                     Text(
                         "Wallet balances come from CoinGecko's paid plan, so the Tailguard server asks for a wallet sign-in first " +
                             "(no transaction, no fees). The sample wallet works without one.",
@@ -247,7 +236,7 @@ fun XrayScreen(
                     if (!signedIn) SeekerConnectButton(onClick = onSignIn)
                     OutlinedButton(onClick = onSample) { Text("Try a sample wallet (public address)") }
                 } else {
-                    Text("Couldn't load", style = MaterialTheme.typography.titleLarge)
+                    SectionTitle("Couldn't load", style = MaterialTheme.typography.titleLarge)
                     Text(state.message)
                     Button(onClick = onRefresh) { Text("Try again") }
                 }
@@ -287,7 +276,7 @@ private fun LoadedXray(state: XrayState.Loaded, onOpenToken: (String) -> Unit, o
         if (state.rows.isEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Nothing to X-ray", style = MaterialTheme.typography.titleMedium)
+                    SectionTitle("Nothing to X-ray")
                     Text(
                         "This wallet holds no tokens CoinGecko can price. A new wallet, or the Fake Wallet on an emulator, starts empty.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -324,7 +313,7 @@ private fun LoadedXray(state: XrayState.Loaded, onOpenToken: (String) -> Unit, o
                     )
                     Text(
                         if (state.pending > 0) "Checking the largest holdings… ${s.checkedCount} done, ${state.pending} to go."
-                        else "Risky: ${s.riskyCount} of the ${s.checkedCount} largest holdings checked are High risk, Caution or have no SOL/stablecoin pool.",
+                        else "Risky: ${s.riskyCount} of the ${s.checkedCount} largest holdings checked are High risk, Caution or have no SOL, stablecoin or BTC pool.",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                     )
@@ -350,7 +339,7 @@ private fun LoadedXray(state: XrayState.Loaded, onOpenToken: (String) -> Unit, o
             Text(
                 "Holdings, prices and pool reserves: CoinGecko API (on-chain data from GeckoTerminal). Exit values are Tailguard " +
                     "estimates of price impact only (fees and price moves not included). The ${WalletXray.CHECKED_HOLDINGS} largest " +
-                    "holdings get the full check: pools paired with SOL or a stablecoin, constant-product model. Other holdings get a " +
+                    "holdings get the full check: pools paired with SOL, a stablecoin or wrapped BTC, constant-product model. Other holdings get a " +
                     "quick estimate from the token's total pool reserve (all pools, so it is optimistic). SOL and stablecoins count at " +
                     "screen value. Risk labels are estimates, not advice.",
                 style = MaterialTheme.typography.bodySmall,

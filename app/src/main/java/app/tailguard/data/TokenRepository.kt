@@ -1,5 +1,7 @@
 package app.tailguard.data
 
+import app.tailguard.domain.ChartRange
+import app.tailguard.domain.ExploreList
 import app.tailguard.domain.KnownAssets
 import app.tailguard.domain.TargetParser
 import app.tailguard.domain.TokenSnapshot
@@ -18,6 +20,16 @@ object ApiPaths {
     fun tokenPools(mint: String) = "$TOKENS/$mint/pools?include_gt_community_data=true&page=1"
     fun topHolders(mint: String) = "$TOKENS/$mint/top_holders?holders=10"
     fun pool(pool: String) = "$POOLS/$pool"
+
+    /** One pool's price history in USD per [tokenMint] (the token's side of the pool, whichever it is). */
+    fun poolOhlcv(pool: String, range: ChartRange, tokenMint: String) =
+        "$POOLS/$pool/ohlcv/${range.timeframe}?aggregate=${range.aggregate}&limit=${range.limit}&currency=usd&token=$tokenMint"
+
+    /** Explore: trending (24 h) or the newest Solana pools, with their tokens and dexes. */
+    fun explore(list: ExploreList) = when (list) {
+        ExploreList.TRENDING -> "/api/cg/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&include_gt_community_data=true&page=1&duration=24h"
+        ExploreList.NEW -> "/api/cg/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&include_gt_community_data=true&page=1"
+    }
 
     /** Wallet holdings, largest first (CoinGecko Analyst endpoint; the backend wants a sign-in, except for the sample wallet). */
     fun walletBalances(address: String) = "/api/cg/onchain/wallets/$address/balances?networks=solana&sort=value_usd_desc&per_page=50"
