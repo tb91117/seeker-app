@@ -185,6 +185,8 @@ fun HomeScreen(
             onAddTile = onAddTile,
             message = shortcutMessage,
         )
+
+        AboutCard()
     }
 }
 
