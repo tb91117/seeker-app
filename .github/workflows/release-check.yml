@@ -1,0 +1,72 @@
+# Manual runs only (Actions tab → "Release check" → Run workflow, or `gh workflow run release-check.yml -f tag=v1.0`).
+# Tests a published release the way a judge would: a fresh API 35 emulator, the release's APK, Solana Mobile's Fake
+# Wallet (the pinned v2.2.1 build and the newest one), then a risk card, Sign in with Solana, the sample Wallet X-ray
+# and "Delete my data" (.github/scripts/release-check.sh). Screenshots, the sign-in recording and logcat are kept.
+name: Release check
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose APK to test
+        required: true
+        default: v1.0
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - wallet: fakewallet-mwa-2.2.1
+            release: v2.2.1
+            sha256: ba0b09ef332ef74dcf80144376cfd08607fbfc7d706391a852dc35953ea088af
+          - wallet: fakewallet-2026-12-11
+            release: '@solana-mobile/wallet-standard-mobile@0.7.2'
+            sha256: 62e7e86bac175702d4517c15574caabb776eae250c790e6476666b9c5329eab4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release's APK and the Fake Wallet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          WALLET_RELEASE: ${{ matrix.release }}
+          WALLET_SHA256: ${{ matrix.sha256 }}
+        run: |
+          mkdir -p dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'tailguard-*.apk' --dir dl
+          gh release download "$WALLET_RELEASE" --repo solana-mobile/mobile-wallet-adapter --pattern fakewallet-v1-release.apk --dir dl
+          echo "$WALLET_SHA256  dl/fakewallet-v1-release.apk" | sha256sum -c -
+          sha256sum dl/*.apk
+          ls dl/tailguard-*.apk | head -n 1 > dl/apk-path
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The judges' path on an API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/scripts/release-check.sh "$(cat dl/apk-path)" dl/fakewallet-v1-release.apk check
+
+      - name: Keep the screenshots, recording and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-check-${{ matrix.wallet }}
+          path: check/
+          if-no-files-found: warn
