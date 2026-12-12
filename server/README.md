@@ -116,8 +116,8 @@ are cached privately for 5 minutes.
 `/.well-known/assetlinks.json` links the app (`app.tailguard`) to this domain, the app's wallet
 identity URI, so wallets can verify it (Digital Asset Links, relation
 `delegate_permission/common.handle_all_urls`). It lists the SHA-256 of each signing certificate in
-`lib/assetlinks.ts`: today the debug certificate of the build PC; add the release certificate's
-fingerprint when the release key exists. The Solana Mobile verifier accepts only a `200` with
+`lib/assetlinks.ts`: the release certificate that signs the published APKs (`CN=Tailguard`, SHA-256
+`8F:EA:7B:65:…:46:A7`) and the debug certificate of the build PC. The Solana Mobile verifier accepts only a `200` with
 `Content-Type: application/json` exactly (no charset) and follows no redirects. Vercel's static hosting
 adds `; charset=utf-8` to `.json` files, so `vercel.json` rewrites the path to a small function,
 `api/assetlinks.ts`, that sets the header itself.
@@ -166,7 +166,8 @@ curl "http://127.0.0.1:3300/api/cg/simple/price?ids=solana,seeker&vs_currencies=
    `"plan":"pro","keyConfigured":true`.
 
 `vercel.json` sends every `/api/...` request to the one function. The static files in `public/` are
-served as they are.
+served as they are: the landing page (`/`), the privacy policy (`/privacy`) and the terms of use (`/terms`).
+The app links to the last two, and the Solana dApp Store needs each on its own public HTTPS page.
 
 ## The key stays on the server
 
