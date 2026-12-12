@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/.well-known/assetlinks.json", "destination": "/api/assetlinks" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
     { "source": "/api/(.+)", "destination": "/api?__route=$1" }
   ]
 }

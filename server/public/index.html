@@ -3,11 +3,71 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tailguard API</title>
+    <title>Tailguard: can you actually get out?</title>
+    <meta name="description" content="Tailguard is an Android app for Solana that shows what your tokens would really sell for, and scans a token before you buy." />
+    <link rel="icon" href="/icon-256.png" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <h1>Tailguard API</h1>
-    <p>Backend for the Tailguard Android app. Status: <a href="/api/health">/api/health</a>.</p>
-    <p>On-chain data provided by GeckoTerminal. Price data by <a href="https://www.coingecko.com/en/api">CoinGecko</a>.</p>
+    <main>
+      <header>
+        <img src="/icon-256.png" alt="" width="64" height="64" />
+        <div>
+          <h1>Tailguard</h1>
+          <div class="lead">The price on screen isn't what you can sell for.</div>
+        </div>
+      </header>
+
+      <p>
+        Tailguard is a native Android app for Solana, made for the Seeker phone. It shows what your tokens would
+        really sell for, and checks a token before you buy it: who holds it, whether its authorities are still on,
+        how deep its pools are and whether anyone is able to sell.
+      </p>
+
+      <a class="button" href="https://github.com/tb91117/seeker-app/releases/latest">Download the Android app (APK)</a>
+      <a class="button secondary" href="https://github.com/tb91117/seeker-app">Source code</a>
+
+      <h2>What it does</h2>
+      <div class="card">
+        <h3>Wallet X-ray</h3>
+        <p>Connect with Seeker (or any Mobile Wallet Adapter wallet) and sign in with Solana. Each holding gets a
+          risk verdict and an estimate of what it would sell for through its pools, next to the price on screen.
+          A labelled sample wallet works without signing in.</p>
+        <h3>Scan before you buy</h3>
+        <p>Share a link from any app, paste an address, scan a QR code or tap the "Scan copied" Quick Settings tile.
+          The risk card shows mint and freeze authority, honeypot status, GT Score, top-10 holders, developer
+          holdings, pool age, liquidity, buys against sells, a price chart and an exit estimate for any amount.
+          Anything the data can't tell is shown as unknown.</p>
+        <h3>Watch and alert</h3>
+        <p>Rules per token (price move, liquidity drop, risk getting worse, sell pressure), checked in the background
+          about every 15 minutes (Android may delay checks to save battery), with notifications that open the risk
+          card or Jupiter.</p>
+        <h3>Explore</h3>
+        <p>Trending and brand-new Solana pools, each pre-screened for red flags.</p>
+        <h3>On the phone, not only in the app</h3>
+        <p>A home-screen widget with your wallet's exit value and riskiest holding, the Quick Settings tile, the
+          share sheet and the camera. Seeker extras: an SKR card and a Seeker Genesis Token check.</p>
+      </div>
+
+      <h2>Safe by design</h2>
+      <ul>
+        <li>Tailguard reads public on-chain data. It never asks for a seed phrase and never moves funds: signing in
+          only signs a message.</li>
+        <li>No account, no ads, no analytics or tracking.</li>
+        <li>Verdicts and exit values are estimates from public data, not financial advice.</li>
+      </ul>
+
+      <h2>Data</h2>
+      <p>Market and on-chain data provided by <a href="https://www.coingecko.com/en/api">CoinGecko</a>
+        (CoinGecko API and <a href="https://www.geckoterminal.com/">GeckoTerminal</a>). This server calls CoinGecko for
+        the app, so no API key ships in the app. Status: <a href="/api/health">/api/health</a>.</p>
+
+      <footer>
+        <a href="/privacy">Privacy policy</a>
+        <a href="/terms">Terms of use</a>
+        <a href="https://github.com/tb91117/seeker-app">GitHub</a>
+        <div>Tailguard, 2026. Data provided by CoinGecko.</div>
+      </footer>
+    </main>
   </body>
 </html>

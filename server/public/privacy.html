@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · Tailguard</title>
+    <link rel="icon" href="/icon-256.png" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/"><img src="/icon-256.png" alt="Tailguard" width="64" height="64" /></a>
+        <div>
+          <h1>Privacy policy</h1>
+          <div class="muted">Tailguard for Android and its server at tailguard-api.vercel.app. Last updated 12 December 2026.</div>
+        </div>
+      </header>
+
+      <h2>In short</h2>
+      <ul>
+        <li>Tailguard has no accounts, no ads, and no analytics, tracking or crash-reporting tools.</li>
+        <li>It works with public blockchain data. It never asks for your seed phrase or private keys and never moves
+          funds.</li>
+        <li>What you scan and your public wallet address go through the Tailguard server to our data provider,
+          CoinGecko, so the app can show you the data. We don't sell data or build profiles.</li>
+        <li>Everything the app keeps is on your phone, and you can delete it in the app.</li>
+      </ul>
+
+      <h2>What leaves your phone, and why</h2>
+      <table>
+        <tr><th>When</th><th>What is sent</th><th>To whom</th></tr>
+        <tr>
+          <td>You use the app: scan a token, open a chart, browse Explore, or see the SKR card on the home screen</td>
+          <td>The token or pool addresses of the data on screen, or the list you opened</td>
+          <td>The Tailguard server, which asks CoinGecko for the data. CoinGecko receives the request from our server,
+            not from your phone.</td>
+        </tr>
+        <tr>
+          <td>You sign in with your wallet</td>
+          <td>Your wallet's public address and the sign-in message your wallet signed (Sign In With Solana)</td>
+          <td>The Tailguard server checks the signature and gives the app a session that expires after 12 hours. The
+            session proves itself, so the server stores no record of it.</td>
+        </tr>
+        <tr>
+          <td>You open your own Wallet X-ray</td>
+          <td>Your public address</td>
+          <td>The Tailguard server, which loads your wallet's balances and token data from CoinGecko.</td>
+        </tr>
+        <tr>
+          <td>After you sign in (Seeker check)</td>
+          <td>Your public address</td>
+          <td>A Solana network (RPC) provider, which the server asks whether your wallet holds a Seeker Genesis Token.
+            By default this is the public Solana mainnet RPC.</td>
+        </tr>
+        <tr>
+          <td>Tokens on your watchlist</td>
+          <td>The watched token addresses, about every 15 minutes in the background</td>
+          <td>The Tailguard server and CoinGecko, as above. Alerts are made on your phone.</td>
+        </tr>
+      </table>
+      <p>Like any website, our hosting provider, <a href="https://vercel.com/legal/privacy-policy">Vercel</a>, processes
+        your IP address and request details to deliver each answer and keeps technical logs for a limited time under its
+        own privacy policy. The server also counts requests per IP address in memory for a minute to stop abuse; these
+        counts are not stored. Data the server fetches may be cached for a few minutes; answers that depend on your
+        session are never shared with anyone else.</p>
+      <p>Wallet addresses, balances and transactions on Solana are public by nature. Anyone can look them up.</p>
+
+      <h2>What stays on your phone</h2>
+      <ul>
+        <li>Recent scans, the watchlist with its alert rules and history, and recent data the app saved so it can work
+          offline (up to 200 answers).</li>
+        <li>Your sign-in session, and the authorization your wallet app gave Tailguard.</li>
+        <li>The last Wallet X-ray shown in the home-screen widget.</li>
+      </ul>
+      <p>The session, the wallet authorization and the widget's data are left out of Android backups and device
+        transfers.</p>
+
+      <h2>Permissions</h2>
+      <ul>
+        <li><strong>Camera:</strong> only while the QR scanner is open. Frames are decoded on the phone and are never
+          stored or sent.</li>
+        <li><strong>Photos:</strong> "Import a picture" uses Android's photo picker, so Tailguard sees only the picture you
+          choose, reads the QR code on the phone and keeps nothing.</li>
+        <li><strong>Clipboard:</strong> read only when you tap "Paste &amp; scan" or the "Scan copied" Quick Settings tile.</li>
+        <li><strong>Notifications:</strong> for your watchlist alerts, created on the phone.</li>
+        <li><strong>Run at startup:</strong> so the watchlist checks continue after the phone restarts.</li>
+        <li><strong>Internet:</strong> to reach the Tailguard server.</li>
+      </ul>
+
+      <h2>Other services</h2>
+      <ul>
+        <li><a href="https://www.coingecko.com/en/privacy">CoinGecko</a> provides the market and on-chain data
+          (CoinGecko API and GeckoTerminal).</li>
+        <li>Your wallet app (for example Seed Vault Wallet on a Seeker) handles connecting and signing under its own
+          terms. Tailguard never sees your keys.</li>
+        <li>"Sell on Jupiter" opens <a href="https://jup.ag">jup.ag</a> in your browser. Anything you do there is between
+          you and Jupiter.</li>
+      </ul>
+
+      <h2>Deleting your data</h2>
+      <ul>
+        <li>In the app: Home, About Tailguard, <strong>Delete my data</strong>. It signs you out and wipes everything
+          the app keeps on your phone.</li>
+        <li>Or: Android Settings, Apps, Tailguard, Storage, Clear storage. Or uninstall the app.</li>
+        <li>Signing out removes the session and your wallet's data from the app.</li>
+      </ul>
+      <p>The server keeps no account or user data to delete. Hosting logs expire on their own.</p>
+
+      <h2>Children</h2>
+      <p>Tailguard is not meant for children under 13, or under the minimum age for crypto services where they live.</p>
+
+      <h2>Changes</h2>
+      <p>If this policy changes, the new version will be posted on this page with a new date.</p>
+
+      <h2>Contact</h2>
+      <p>Questions or requests: open an issue at
+        <a href="https://github.com/tb91117/seeker-app/issues">github.com/tb91117/seeker-app/issues</a>.</p>
+
+      <footer>
+        <a href="/">Tailguard</a>
+        <a href="/terms">Terms of use</a>
+        <div>Data provided by CoinGecko.</div>
+      </footer>
+    </main>
+  </body>
+</html>
