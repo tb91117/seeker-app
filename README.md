@@ -150,6 +150,10 @@ The [Release APK](.github/workflows/release-apk.yml) workflow builds the unsigne
   ([workflow](.github/workflows/emulator-smoke.yml)).
 - **Server:** 140 tests (allowlist and validation, key never leaked, cache headers, sign-in, the session gate, SGT
   parsing, assetlinks.json, the public pages) and an end-to-end script for a running server (`npm run e2e`).
+- **Release check** ([workflow](.github/workflows/release-check.yml)): installs the published APK on a fresh API 35
+  emulator with two builds of the Fake Wallet, opens a risk card, signs in with Solana (the wallet shows the app as
+  verified, the server verifies the signature), runs the Seeker Genesis Token check and the sample X-ray, then
+  "Delete my data". Both passed for 1.0.
 - **By hand:** every screen on an emulator against the live server, including the release build, the wallet flow with
   the Fake Wallet, the widget, the tile, the QR import and alerts; numbers compared with GeckoTerminal for five tokens.
 
