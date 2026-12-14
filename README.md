@@ -8,6 +8,7 @@ deep its pools are, and whether anyone is managing to sell.
 
 - **Download:** [Tailguard 1.0 APK](https://github.com/tb91117/seeker-app/releases/latest) (GitHub release, signed
   release build, Android 8.0+)
+- **Demo video (2:49):** [tailguard-api.vercel.app/demo](https://tailguard-api.vercel.app/demo)
 - **Website, privacy policy and terms:** [tailguard-api.vercel.app](https://tailguard-api.vercel.app),
   [privacy](https://tailguard-api.vercel.app/privacy), [terms](https://tailguard-api.vercel.app/terms)
 - Built for the Solana Mobile and CoinGecko "Long Tail" hackathon, Seeker Mobile Apps track (December 2026).
